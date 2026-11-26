@@ -13,13 +13,22 @@ KWin branch, its version gate and its error text are unchanged.
 
 ## Detection
 
-`native/stream-probe/src/compositor.rs` checks KWin first: if `org.kde.KWin` owns
-its bus name, the original 6.7/6.8 gate applies unchanged. Otherwise the worker
-asks the running Hyprland instance through
-`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock` (`j/version`).
-A stale environment variable without a live socket never selects Hyprland.
-Only the probed 0.57 family is accepted; a later release must be re-probed and
-its range widened deliberately. Any other compositor is refused.
+`native/stream-probe/src/compositor.rs` first asks the Hyprland instance this
+process belongs to, through
+`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock` (`j/version`,
+shared as `nanoleaf_native::hyprland`). A stale environment variable without a
+live socket never selects Hyprland. Only the probed 0.57 family is accepted; a
+later release must be re-probed and its range widened deliberately. Without a
+live Hyprland socket, the original KWin 6.7/6.8 gate applies unchanged if
+`org.kde.KWin` owns its bus name. Any other compositor is refused.
+
+Hyprland is asked first because a bus name alone does not prove the desktop is
+Plasma. On 26 November 2026 a virtual `kwin_wayland --virtual` test display,
+started inside Hyprland on the same session bus, owned `org.kde.KWin`; the
+worker then chose the KWin contract and refused the Hyprland stream as
+"ambiguous or different", so mirroring could not start until it exited. Under
+Plasma no Hyprland socket answers, so KWin detection and its errors are
+unchanged.
 
 ## What xdph delivers (live probes)
 
@@ -62,9 +71,10 @@ clipped or tone-mapped to SDR, never raw PQ.
   logical position to equal that output's (so a region share is refused), and
   checks the configured monitor if set.
 - **Capture backend:** `auto` still means KWin ScreenShot2 whenever
-  `org.kde.KWin` owns the session bus. Without a KWin session it selects the
-  portal stream, because nothing else can capture on Hyprland. If the bus query
-  fails, the KWin default is kept.
+  `org.kde.KWin` owns the session bus and no live Hyprland instance answers.
+  On Hyprland (even with a nested KWin owning that name) it selects the portal
+  stream, because nothing else can capture there. If the bus query fails, the
+  KWin default is kept.
 - **Explicit sync:** `NANOLEAF_EXPLICIT_SYNC` is refused up front on Hyprland
   with a clear error instead of failing inside PipeWire.
 - **Restore tokens:** stored per detected compositor (`portal-token` for KWin,
@@ -134,6 +144,29 @@ The default request therefore stays at `fps`. A lower request would age the
 frames the strip receives in high-frame-rate content, and flow outranks GPU
 load. No capture-rate override was kept: the repository does not add extra FPS
 controls.
+
+## Game frame-rate cost
+
+26 November 2026, RTX 4080 SUPER, 3840×2160 at 240 Hz, HDR, VRR, 1.5 scale.
+A separate live A/B with fullscreen Minecraft measured 110 → 98.5 fps with
+mirroring on (frame generation off) and 58.6 → 45.5 fps (frame generation on).
+The live wallpaper was paused in the "off" segments too, but was hidden behind
+the fullscreen game during the sampled segments.
+
+Damage-audit probes (frames received and returned unsampled) under a
+fullscreen GPU load delivered 95–107 frames/s whether the worker requested
+`VideoMaxFramerate` 240 or 60. xdph 1.5 does not follow the client's request:
+its own `screencopy:max_fps` (default 120) and copy pacing decide delivery, so
+the earlier 60 fps request experiment above could not have lowered capture
+work. Every delivered frame costs a Hyprland re-render into the SDR copy buffer
+plus one worker sampling pass, while the strip acknowledges ~48 updates/s.
+A lower `screencopy:max_fps` is a desktop-wide portal setting (it also caps
+other portal screen shares) and was not changed or measured here.
+
+Limits: on this shared machine the synthetic fullscreen load was not GPU-bound
+(35–55% SM) and other GPU clients varied between runs, so its 125–224 fps
+spread cannot resolve the effect. No per-frame split between compositor and
+worker cost is claimed.
 
 ## Limits
 

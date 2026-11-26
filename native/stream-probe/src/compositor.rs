@@ -2,12 +2,6 @@
 //! compositor family whose portal output was validated; see
 //! docs/KWIN_6_8_COMPATIBILITY.md and docs/HYPRLAND_COMPATIBILITY.md.
 use anyhow::{ensure, Context, Result};
-use std::{
-    io::{Read, Write},
-    os::unix::net::UnixStream,
-    path::PathBuf,
-    time::Duration,
-};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Compositor {
@@ -52,51 +46,18 @@ fn kwin_version(connection: &zbus::blocking::Connection) -> Result<String> {
         .context("Cannot establish KWin colour contract")
 }
 
-fn hyprland_socket() -> Option<PathBuf> {
-    let signature = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")?;
-    let signature = PathBuf::from(signature);
-    // A signature is one path component; never follow a crafted path.
-    let mut components = signature.components();
-    if !matches!(
-        (components.next(), components.next()),
-        (Some(std::path::Component::Normal(_)), None)
-    ) {
-        return None;
-    }
-    Some(
-        PathBuf::from(runtime)
-            .join("hypr")
-            .join(signature)
-            .join(".socket.sock"),
-    )
-}
-
-/// Ask the running Hyprland instance itself; a stale environment variable
-/// without a live socket never selects the Hyprland contract.
-fn hyprland_version() -> Option<String> {
-    let mut stream = UnixStream::connect(hyprland_socket()?).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
-    stream
-        .set_write_timeout(Some(Duration::from_secs(2)))
-        .ok()?;
-    stream.write_all(b"j/version").ok()?;
-    let mut reply = String::new();
-    stream.take(65_536).read_to_string(&mut reply).ok()?;
-    parse_hyprland_version(&reply)
-}
-
-fn parse_hyprland_version(reply: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_str(reply).ok()?;
-    value["version"]
-        .as_str()
-        .or_else(|| value["tag"].as_str())
-        .map(str::to_owned)
-}
-
-/// KWin is checked first and keeps its original errors; Hyprland is only
-/// considered when KWin does not own its bus name.
+/// The live Hyprland instance this worker belongs to is checked first: a
+/// nested or virtual KWin started inside Hyprland can own `org.kde.KWin` on
+/// the same bus, and must not select the KWin contract. Under Plasma there is
+/// no live Hyprland socket, so KWin keeps its original checks and errors.
 pub fn detect(connection: &zbus::blocking::Connection) -> Result<Compositor> {
+    if let Some(version) = nanoleaf_native::hyprland::version() {
+        ensure!(
+            verified_hyprland_family(&version),
+            "Stream colour contract is verified for Hyprland 0.57; running {version}. Re-run the stream probe on this release before enabling it"
+        );
+        return Ok(Compositor::Hyprland);
+    }
     let bus = zbus::blocking::fdo::DBusProxy::new(connection)?;
     // A failed query is an error, never "not KWin": on Plasma it must not
     // fall through to another compositor contract.
@@ -110,13 +71,6 @@ pub fn detect(connection: &zbus::blocking::Connection) -> Result<Compositor> {
             "Stream colour contract is verified for KWin 6.7/6.8; running {version}. Select KWin ScreenShot2 until this compositor contract is verified"
         );
         return Ok(Compositor::KWin);
-    }
-    if let Some(version) = hyprland_version() {
-        ensure!(
-            verified_hyprland_family(&version),
-            "Stream colour contract is verified for Hyprland 0.57; running {version}. Re-run the stream probe on this release before enabling it"
-        );
-        return Ok(Compositor::Hyprland);
     }
     anyhow::bail!(
         "Stream colour contract is verified only for KWin 6.7/6.8 and Hyprland 0.57; no supported compositor is running"
@@ -158,20 +112,6 @@ mod tests {
         ] {
             assert!(!verified_hyprland_family(version), "{version}");
         }
-    }
-    #[test]
-    fn hyprland_version_reply_is_parsed_from_ipc_json() {
-        assert_eq!(
-            parse_hyprland_version(r#"{"branch":"v0.57.2","version":"0.57.2","tag":"v0.57.2"}"#)
-                .as_deref(),
-            Some("0.57.2")
-        );
-        assert_eq!(
-            parse_hyprland_version(r#"{"tag":"v0.57.1"}"#).as_deref(),
-            Some("v0.57.1")
-        );
-        assert_eq!(parse_hyprland_version("unknown request"), None);
-        assert_eq!(parse_hyprland_version(r#"{"version":57}"#), None);
     }
     #[test]
     fn only_kwin_offers_explicit_sync() {

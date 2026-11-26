@@ -88,6 +88,8 @@ pub struct Producer {
 /// Whether capture uses the portal stream. "auto" means KWin ScreenShot2 on
 /// Plasma, unchanged; without a KWin session (Hyprland) only the portal can
 /// capture, so "auto" selects it. A failed bus query keeps the KWin default.
+/// A live Hyprland instance counts as "no KWin session" even if a nested
+/// KWin owns its bus name.
 pub fn uses_portal(config: &Config) -> bool {
     resolve_portal(&config.capture_backend, kwin_session)
 }
@@ -101,6 +103,11 @@ fn resolve_portal(backend: &str, kwin: impl FnOnce() -> Option<bool>) -> bool {
 fn kwin_session() -> Option<bool> {
     static KWIN: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     *KWIN.get_or_init(|| {
+        // A nested KWin inside Hyprland can own org.kde.KWin; the live
+        // Hyprland instance this process belongs to decides first.
+        if crate::hyprland::version().is_some() {
+            return Some(false);
+        }
         let connection = zbus::blocking::connection::Builder::session()
             .ok()?
             .method_timeout(Duration::from_secs(2))
