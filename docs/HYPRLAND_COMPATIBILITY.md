@@ -155,10 +155,11 @@ the fullscreen game during the sampled segments.
 
 Damage-audit probes (frames received and returned unsampled) under a
 fullscreen GPU load delivered 95–107 frames/s whether the worker requested
-`VideoMaxFramerate` 240 or 60. xdph 1.5 does not follow the client's request:
-its own `screencopy:max_fps` (default 120) and copy pacing decide delivery, so
-the earlier 60 fps request experiment above could not have lowered capture
-work. Every delivered frame costs a Hyprland re-render into the SDR copy buffer
+`VideoMaxFramerate` 240 or 60. A follow-up probe logged the negotiated format:
+xdph 1.5 does fixate the request (`maxFramerate` 30/1, 60/1, and 120/1 for a
+240 request, clamped by `screencopy:max_fps`), yet on the desktop it delivered
+51, 86 and 83 frames/s respectively. Delivery is partly throttled but can exceed
+the negotiated maximum, so a lower request does not cap capture work. Every delivered frame costs a Hyprland re-render into the SDR copy buffer
 plus one worker sampling pass, while the strip acknowledges ~48 updates/s.
 A lower `screencopy:max_fps` is a desktop-wide portal setting (it also caps
 other portal screen shares) and was not changed or measured here.
