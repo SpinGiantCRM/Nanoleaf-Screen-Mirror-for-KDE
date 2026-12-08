@@ -126,7 +126,8 @@ mod tests {
     }
     #[test]
     fn token_names_keep_the_existing_grants() {
-        let tokens = pellicle_capture::tokens::TokenStore::new("/grants");
+        let tokens =
+            pellicle_capture::tokens::TokenStore::named("/grants", crate::application::token_name);
         let path = |family| {
             let quirks = Table::builtin().resolve(&system(family, None));
             tokens.file(&quirks.token_name).path().to_owned()

@@ -550,6 +550,26 @@ impl stream::Sink for Mirror {
 /// names the worker has always used, so existing grants keep working.
 const TOKEN_DIR: &str = "nanoleaf-native-stream-probe";
 
+/// Nanoleaf's token file names, kept from before pellicle so existing
+/// grants stay valid: `portal-token` for KWin and desktops the quirk table
+/// doesn't know, `portal-token-<compositor>` otherwise.
+pub(crate) fn token_name(key: &str) -> String {
+    match key {
+        "" | "kwin" | "default" => "portal-token".to_owned(),
+        other => format!("portal-token-{other}"),
+    }
+}
+
+/// The token store in `$XDG_CONFIG_HOME/<TOKEN_DIR>` (or `~/.config/...`).
+fn token_store() -> Result<TokenStore> {
+    let root = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|d| !d.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+        .context("No config directory")?;
+    Ok(TokenStore::named(root.join(TOKEN_DIR), token_name))
+}
+
 pub fn run() -> Result<()> {
     // The untagged RGB8 contract is pinned per researched compositor family.
     // Other compositors or raw HDR require explicit metadata validation first.
@@ -594,7 +614,7 @@ pub fn run() -> Result<()> {
         route: route.clone(),
         error: None,
     };
-    let tokens = TokenStore::in_config_dir(TOKEN_DIR)?;
+    let tokens = token_store()?;
     let formats = vec![(stream::PixelFormat::Bgra, modifiers)];
     let mirror = if explicit_sync {
         // Operator experiment (KWin only): the worker's own stream with

@@ -1144,8 +1144,8 @@ checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 
 [[package]]
 name = "pellicle-broker"
-version = "0.1.0"
-source = "git+https://github.com/SpinGiantCRM/pellicle?tag=v0.1.0#c6c1ca34112b848a4f10598e8ae0d932e505cd2d"
+version = "0.2.0"
+source = "git+https://github.com/SpinGiantCRM/pellicle?tag=v0.2.0#5cdc7f40881dc797f3de63405040a74120f65432"
 dependencies = [
  "anyhow",
  "libc",
@@ -1158,8 +1158,8 @@ dependencies = [
 
 [[package]]
 name = "pellicle-capture"
-version = "0.1.0"
-source = "git+https://github.com/SpinGiantCRM/pellicle?tag=v0.1.0#c6c1ca34112b848a4f10598e8ae0d932e505cd2d"
+version = "0.2.0"
+source = "git+https://github.com/SpinGiantCRM/pellicle?tag=v0.2.0#5cdc7f40881dc797f3de63405040a74120f65432"
 dependencies = [
  "anyhow",
  "libc",
@@ -1173,8 +1173,8 @@ dependencies = [
 
 [[package]]
 name = "pellicle-quirks"
-version = "0.1.0"
-source = "git+https://github.com/SpinGiantCRM/pellicle?tag=v0.1.0#c6c1ca34112b848a4f10598e8ae0d932e505cd2d"
+version = "0.2.0"
+source = "git+https://github.com/SpinGiantCRM/pellicle?tag=v0.2.0#5cdc7f40881dc797f3de63405040a74120f65432"
 dependencies = [
  "serde",
  "serde_json",
