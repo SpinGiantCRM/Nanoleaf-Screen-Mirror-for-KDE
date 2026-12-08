@@ -75,45 +75,53 @@ const fn command<T>(number: u32) -> libc::c_ulong {
         | number as u64) as libc::c_ulong
 }
 
+/// The DRM render node behind a Vulkan device (e.g. `/dev/dri/renderD128`),
+/// for a capture library's explicit-sync timelines.
+pub fn render_node(device: &wgpu::Device) -> Result<std::path::PathBuf> {
+    Ok(render_node_of(device)?.0)
+}
+fn render_node_of(device: &wgpu::Device) -> Result<(std::path::PathBuf, i64, i64)> {
+    // SAFETY: Borrowed live HAL; query-only physical device properties.
+    let hal = unsafe { device.as_hal::<wgpu::hal::api::Vulkan>() }.context("Not Vulkan")?;
+    let instance = hal.shared_instance().raw_instance();
+    // SAFETY: Physical device belongs to this guarded Vulkan instance.
+    let extensions =
+        unsafe { instance.enumerate_device_extension_properties(hal.raw_physical_device()) }?;
+    ensure!(
+        extensions.iter().any(|e| e
+            .extension_name_as_c_str()
+            .is_ok_and(|n| n == ash::ext::physical_device_drm::NAME)),
+        "Vulkan DRM device identification unavailable"
+    );
+    let mut drm = vk::PhysicalDeviceDrmPropertiesEXT::default();
+    let mut properties = vk::PhysicalDeviceProperties2::default().push_next(&mut drm);
+    // SAFETY: Correct output structure chain, live physical device; no mutation.
+    unsafe { instance.get_physical_device_properties2(hal.raw_physical_device(), &mut properties) };
+    ensure!(
+        drm.has_render != 0 && drm.render_major >= 0 && drm.render_minor >= 128,
+        "Vulkan device has no render node"
+    );
+    let path = std::path::PathBuf::from(format!(
+        "/dev/char/{}:{}",
+        drm.render_major, drm.render_minor
+    ))
+    .canonicalize()?;
+    ensure!(
+        path.parent() == Some(std::path::Path::new("/dev/dri"))
+            && path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("renderD")),
+        "Refusing a non-render DRM node"
+    );
+    Ok((path, drm.render_major, drm.render_minor))
+}
+
 pub struct Device {
     file: File,
 }
 impl Device {
     pub fn open(device: &wgpu::Device) -> Result<Self> {
-        // SAFETY: Borrowed live HAL; query-only physical device properties.
-        let hal = unsafe { device.as_hal::<wgpu::hal::api::Vulkan>() }.context("Not Vulkan")?;
-        let instance = hal.shared_instance().raw_instance();
-        // SAFETY: Physical device belongs to this guarded Vulkan instance.
-        let extensions =
-            unsafe { instance.enumerate_device_extension_properties(hal.raw_physical_device()) }?;
-        ensure!(
-            extensions.iter().any(|e| e
-                .extension_name_as_c_str()
-                .is_ok_and(|n| n == ash::ext::physical_device_drm::NAME)),
-            "Vulkan DRM device identification unavailable"
-        );
-        let mut drm = vk::PhysicalDeviceDrmPropertiesEXT::default();
-        let mut properties = vk::PhysicalDeviceProperties2::default().push_next(&mut drm);
-        // SAFETY: Correct output structure chain, live physical device; no mutation.
-        unsafe {
-            instance.get_physical_device_properties2(hal.raw_physical_device(), &mut properties)
-        };
-        ensure!(
-            drm.has_render != 0 && drm.render_major >= 0 && drm.render_minor >= 128,
-            "Vulkan device has no render node"
-        );
-        let path = std::path::PathBuf::from(format!(
-            "/dev/char/{}:{}",
-            drm.render_major, drm.render_minor
-        ))
-        .canonicalize()?;
-        ensure!(
-            path.parent() == Some(std::path::Path::new("/dev/dri"))
-                && path
-                    .file_name()
-                    .is_some_and(|n| n.to_string_lossy().starts_with("renderD")),
-            "Refusing a non-render DRM node"
-        );
+        let (path, major, minor) = render_node_of(device)?;
         let file = OpenOptions::new()
             .read(true)
             .write(true)
@@ -122,8 +130,8 @@ impl Device {
         let meta = file.metadata()?;
         ensure!(
             meta.file_type().is_char_device()
-                && libc::major(meta.rdev()) as i64 == drm.render_major
-                && libc::minor(meta.rdev()) as i64 == drm.render_minor,
+                && libc::major(meta.rdev()) as i64 == major
+                && libc::minor(meta.rdev()) as i64 == minor,
             "DRM render identity changed"
         );
         Ok(Self { file })
