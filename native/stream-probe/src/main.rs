@@ -394,7 +394,7 @@ fn process_dma(
             height as usize,
             sampled,
             bounds,
-            header.as_ref(),
+            header.as_ref().map(|h| h.pts()),
             started,
         )?;
         state.frames += 1;

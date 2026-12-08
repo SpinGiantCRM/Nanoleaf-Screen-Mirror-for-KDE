@@ -87,7 +87,8 @@ pub struct Producer {
 }
 /// Whether capture uses the portal stream. "auto" means KWin ScreenShot2 on
 /// Plasma, unchanged; without a KWin session (Hyprland) only the portal can
-/// capture, so "auto" selects it. A failed bus query keeps the KWin default.
+/// capture, so "auto" selects it. A live Hyprland instance counts as "no KWin session" even if a nested
+/// KWin owns its bus name (pellicle's detection asks Hyprland first).
 pub fn uses_portal(config: &Config) -> bool {
     resolve_portal(&config.capture_backend, kwin_session)
 }
@@ -100,17 +101,12 @@ fn resolve_portal(backend: &str, kwin: impl FnOnce() -> Option<bool>) -> bool {
 }
 fn kwin_session() -> Option<bool> {
     static KWIN: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
-    *KWIN.get_or_init(|| {
-        let connection = zbus::blocking::connection::Builder::session()
-            .ok()?
-            .method_timeout(Duration::from_secs(2))
-            .build()
-            .ok()?;
-        zbus::blocking::fdo::DBusProxy::new(&connection)
-            .ok()?
-            .name_has_owner(zbus::names::BusName::try_from("org.kde.KWin").ok()?)
-            .ok()
-    })
+    *KWIN.get_or_init(|| kwin_family(&pellicle_quirks::detect::compositor().family))
+}
+fn kwin_family(family: &pellicle_quirks::Family) -> Option<bool> {
+    // Plasma without a KWin bus name is still detected as KWin (desktop
+    // name), so it keeps ScreenShot2; any other desktop can only use the portal.
+    Some(matches!(family, pellicle_quirks::Family::KWin))
 }
 #[cfg(test)]
 mod backend_tests {
@@ -123,6 +119,16 @@ mod backend_tests {
         assert!(resolve_portal("auto", || Some(false)));
         // Unknown bus state keeps the original KWin default.
         assert!(!resolve_portal("auto", || None));
+    }
+    #[test]
+    fn only_kwin_keeps_screenshot2_under_auto() {
+        use pellicle_quirks::Family;
+        assert_eq!(super::kwin_family(&Family::KWin), Some(true));
+        assert_eq!(super::kwin_family(&Family::Hyprland), Some(false));
+        assert_eq!(
+            super::kwin_family(&Family::Other("GNOME".into())),
+            Some(false)
+        );
     }
 }
 impl Producer {

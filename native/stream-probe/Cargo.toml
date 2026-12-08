@@ -20,6 +20,10 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["std", "park
 nanoleaf-core = { path = "../core" }
 nanoleaf-native = { path = "../app" }
 nanoleaf-vulkan-probe = { path = "../gpu-probe" }
+# Shared capture engine: portal session, restore tokens, output matching, the
+# PipeWire DMA-BUF stream, and sharing one capture through pellicle-broker.
+pellicle-capture = { git = "https://github.com/SpinGiantCRM/pellicle", rev = "aa6fa3de971dc9caac30c065557a7a4188e18ab1" }
+pellicle-broker = { git = "https://github.com/SpinGiantCRM/pellicle", rev = "aa6fa3de971dc9caac30c065557a7a4188e18ab1" }
 
 [profile.release]
 lto = "thin"
