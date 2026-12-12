@@ -50,9 +50,7 @@ impl KwinCapture {
     /// tens of MiB, so a fresh allocation per frame costs page faults and an
     /// mmap/munmap pair for no benefit: every byte is overwritten anyway.
     pub fn recycle(&mut self, pixels: Vec<u8>) {
-        if pixels.capacity() > self.rgb.capacity() {
-            self.rgb = pixels;
-        }
+        keep_larger(&mut self.rgb, pixels);
     }
     pub fn capture_timed(&mut self) -> Result<(Frame, CaptureTimes)> {
         let started = Instant::now();
@@ -122,6 +120,13 @@ impl KwinCapture {
                 format,
             },
         ))
+    }
+}
+
+/// Keep the larger of two frame buffers so a resize cannot shrink the pool.
+fn keep_larger(current: &mut Vec<u8>, candidate: Vec<u8>) {
+    if candidate.capacity() > current.capacity() {
+        *current = candidate;
     }
 }
 
@@ -320,6 +325,38 @@ mod pipe_tests {
         let elapsed = start.elapsed();
         writer.join().unwrap();
         (received, elapsed, actual_capacity)
+    }
+
+    #[test]
+    fn pipe_reader_reuses_one_allocation_across_frames() {
+        let data: Vec<u8> = (0..4096).map(|i| (i * 13 + 5) as u8).collect();
+        let mut buffer = Vec::new();
+        let mut allocation = std::ptr::null();
+        for frame in 0..3 {
+            let (read, write) = rustix::pipe::pipe().unwrap();
+            let bytes = data.clone();
+            let writer = std::thread::spawn(move || {
+                std::fs::File::from(write).write_all(&bytes).unwrap();
+            });
+            read_frame_into(&read, &mut buffer, data.len(), Duration::from_secs(2)).unwrap();
+            writer.join().unwrap();
+            assert_eq!(&buffer[..data.len()], &data[..], "frame {frame}");
+            if frame == 0 {
+                allocation = buffer.as_ptr();
+            }
+            assert_eq!(buffer.as_ptr(), allocation, "frame {frame} reuses the pool");
+        }
+    }
+
+    #[test]
+    fn the_buffer_pool_never_shrinks_and_keeps_the_larger_allocation() {
+        let mut pool = Vec::with_capacity(8);
+        keep_larger(&mut pool, Vec::with_capacity(64));
+        assert!(pool.capacity() >= 64);
+        let retained = pool.as_ptr();
+        keep_larger(&mut pool, Vec::with_capacity(4));
+        assert_eq!(pool.as_ptr(), retained);
+        assert!(pool.capacity() >= 64);
     }
 
     #[test]

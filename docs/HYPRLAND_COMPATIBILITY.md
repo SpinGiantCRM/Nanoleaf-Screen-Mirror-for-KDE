@@ -13,11 +13,12 @@ KWin branch, its version gate and its error text are unchanged.
 
 ## Detection
 
-`native/stream-probe/src/compositor.rs` first asks the Hyprland instance this
-process belongs to, through
-`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock` (`j/version`,
-shared as `nanoleaf_native::hyprland`). A stale environment variable without a
-live socket never selects Hyprland. Only the probed 0.57 family is accepted; a
+`native/stream-probe/src/compositor.rs` resolves the compositor through
+pellicle's quirk table (`pellicle_capture::quirks`), shared with the tray app as
+`pellicle_quirks`. That detection asks the Hyprland instance this process belongs
+to, through
+`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock` (`j/version`).
+A stale environment variable without a live socket never selects Hyprland. Only the probed 0.57 family is accepted; a
 later release must be re-probed and its range widened deliberately. Without a
 live Hyprland socket, the original KWin 6.7/6.8 gate applies unchanged if
 `org.kde.KWin` owns its bus name. Any other compositor is refused.

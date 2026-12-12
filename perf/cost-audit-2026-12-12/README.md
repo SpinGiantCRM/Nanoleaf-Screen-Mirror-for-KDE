@@ -2,10 +2,11 @@
 
 12 December 2026. Measured on this machine only: Hyprland 0.57, the explicitly
 selected portal/Vulkan backend, manual 48 zones, target 240, automatic output.
-No USB command, colour setting, calibration or configuration value was changed
-to produce these numbers. The LED output went dark for a few seconds at each
-Stop/Start that the idle comparison needed; power and brightness were restored by
-the app's normal path and the session was left mirroring.
+No USB command, colour setting or calibration was changed to produce these
+numbers. The only configuration change was the target-FPS field, used for one A/B
+and restored afterwards. The LED output went dark for a few seconds at each
+Stop/Start the comparisons needed; power and brightness were restored by the
+app's normal path and the session was left mirroring.
 
 ## Method
 
@@ -54,10 +55,11 @@ A/B in one session, 20 s windows, same content, target changed with Stop,
 | source-to-write p50 | 9.10 ms | 13.76 ms |
 | source-to-ACK p50 | 25.82 ms | 30.41 ms |
 
-Host load differed between windows (Hyprland reads 11.3% here against 8.07% in the
-idle comparison), so the absolute CPU column is not comparable across tables. The
-helper's own number at 60 was lost when the capture child restarted mid-window,
-and is not claimed.
+Host load differed between windows (Hyprland reads 11.30% here against 8.07% in
+the idle comparison), so the absolute CPU column is not comparable across tables.
+The helper's own number at 60 was lost when the capture child restarted
+mid-window, and is not claimed. Only the response percentiles and the output rate
+are stable enough to compare between the two columns.
 
 What the A/B does establish: the compositor and portal CPU did not fall when the
 requested rate fell, because they produce on damage rather than on our request.
@@ -109,7 +111,10 @@ the portal backend; the portal path has no such copy.
 ## Limits
 
 - Single windows, no repeated ABBA, and a busy desktop (browser and wallpaper
-  running). Differences under about 1% of a core are inside the noise.
+  running). The spread is large: Hyprland read 8.07% in the idle window and
+  11.30% in the A/B window, and mirroring totals ranged 14.1-17.3% of one core
+  across the session. Treat the 9.3% headline as plus or minus about 3 points.
+  Only the response columns and the output rate are stable enough to compare.
 - The helper CPU at target 60 is not measured. That comparison is incomplete.
 - GPU power is a 1 s driver counter, not an energy meter.
 - No optical, colour, thermal or battery measurement. No USB or firmware change.
