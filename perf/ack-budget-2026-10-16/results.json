@@ -1,0 +1,187 @@
+{
+  "scope": "Decomposition of measured 48-zone full-frame transactions; no new hardware work",
+  "positions_rows": [
+    {
+      "pattern": "black",
+      "code": 8,
+      "active": 0,
+      "ack_ms": 3.0243165000000003,
+      "write_ms": 3.9734615000000004,
+      "total_ms": 6.9987955
+    },
+    {
+      "pattern": "one-first",
+      "code": 8,
+      "active": 1,
+      "ack_ms": 3.0227785,
+      "write_ms": 3.976036,
+      "total_ms": 6.998504499999999
+    },
+    {
+      "pattern": "one-middle",
+      "code": 8,
+      "active": 1,
+      "ack_ms": 3.023309,
+      "write_ms": 3.9740124999999997,
+      "total_ms": 6.9981185
+    },
+    {
+      "pattern": "one-last",
+      "code": 8,
+      "active": 1,
+      "ack_ms": 3.0216715,
+      "write_ms": 3.975475,
+      "total_ms": 6.9986394999999995
+    },
+    {
+      "pattern": "quarter-first",
+      "code": 8,
+      "active": 12,
+      "ack_ms": 6.0232665,
+      "write_ms": 3.9749239999999997,
+      "total_ms": 9.998316
+    },
+    {
+      "pattern": "quarter-last",
+      "code": 8,
+      "active": 12,
+      "ack_ms": 6.0234570000000005,
+      "write_ms": 3.9747485,
+      "total_ms": 9.9975345
+    },
+    {
+      "pattern": "quarter-spaced",
+      "code": 8,
+      "active": 12,
+      "ack_ms": 6.023348,
+      "write_ms": 3.972856,
+      "total_ms": 9.997512
+    },
+    {
+      "pattern": "all",
+      "code": 8,
+      "active": 48,
+      "ack_ms": 15.028344,
+      "write_ms": 3.9678119999999995,
+      "total_ms": 18.9973175
+    },
+    {
+      "pattern": "black",
+      "code": 64,
+      "active": 0,
+      "ack_ms": 3.0235760000000003,
+      "write_ms": 3.9754255,
+      "total_ms": 6.9984660000000005
+    },
+    {
+      "pattern": "one-first",
+      "code": 64,
+      "active": 1,
+      "ack_ms": 3.02569,
+      "write_ms": 3.9746645,
+      "total_ms": 6.9981905
+    },
+    {
+      "pattern": "one-middle",
+      "code": 64,
+      "active": 1,
+      "ack_ms": 3.0220285000000002,
+      "write_ms": 3.9761619999999995,
+      "total_ms": 6.9993075000000005
+    },
+    {
+      "pattern": "one-last",
+      "code": 64,
+      "active": 1,
+      "ack_ms": 3.021622,
+      "write_ms": 3.975942,
+      "total_ms": 6.9987715
+    },
+    {
+      "pattern": "quarter-first",
+      "code": 64,
+      "active": 12,
+      "ack_ms": 7.0241245,
+      "write_ms": 3.973513,
+      "total_ms": 10.9973975
+    },
+    {
+      "pattern": "quarter-last",
+      "code": 64,
+      "active": 12,
+      "ack_ms": 7.0218560000000005,
+      "write_ms": 3.9752009999999998,
+      "total_ms": 10.997457
+    },
+    {
+      "pattern": "quarter-spaced",
+      "code": 64,
+      "active": 12,
+      "ack_ms": 7.022631499999999,
+      "write_ms": 3.975161,
+      "total_ms": 10.998188500000001
+    },
+    {
+      "pattern": "all",
+      "code": 64,
+      "active": 48,
+      "ack_ms": 17.029908,
+      "write_ms": 3.9684239999999997,
+      "total_ms": 20.998226000000003
+    }
+  ],
+  "fits_by_raw_code": {
+    "8": {
+      "active_zero_ack_ms": 3.0243,
+      "single_zone_ack_ms": 3.0228,
+      "ms_per_active_zone_above_first": 0.2578,
+      "ms_per_zone_as_us": 257.8,
+      "residuals_ms": {
+        "one-first": -0.0015,
+        "one-middle": -0.001,
+        "one-last": -0.0026,
+        "quarter-first": 0.1627,
+        "quarter-last": 0.1629,
+        "quarter-spaced": 0.1628,
+        "all": -0.1143
+      }
+    },
+    "64": {
+      "active_zero_ack_ms": 3.0236,
+      "single_zone_ack_ms": 3.0257,
+      "ms_per_active_zone_above_first": 0.3073,
+      "ms_per_zone_as_us": 307.3,
+      "residuals_ms": {
+        "one-first": 0.0021,
+        "one-middle": -0.0015,
+        "one-last": -0.002,
+        "quarter-first": 0.6207,
+        "quarter-last": 0.6184,
+        "quarter-spaced": 0.6192,
+        "all": -0.4349
+      }
+    }
+  },
+  "live_full_frame_budget": {
+    "total_transaction_ms": 20.998,
+    "host_writes_ms": 3.968,
+    "host_writes_share": 0.189,
+    "controller_ack_ms": 17.03,
+    "controller_ack_share": 0.811,
+    "ack_fixed_floor_ms": 3.024,
+    "ack_per_active_zone_ms": 0.3073,
+    "ack_led_output_ms_47_zones": 14.443,
+    "implied_zone_ms_47": 0.298
+  },
+  "per_zone_rate_and_baud_arithmetic": {
+    "three_bytes_8n1_at_115200_us": 260.4,
+    "measured_zone_us_code64": 298.0,
+    "measured_zone_us_code8": 257.8,
+    "ws2812_class_zone_us": 30.0,
+    "ratio_measured_to_ws2812_code64": 9.93
+  },
+  "ack_path_reference": {
+    "completed_measured_colour_commands": 960,
+    "final_operator_sha256": "555c3d45a6f9c4157833acc33a6526c3f2fc05d0e4edc26f3ffd8aae164354d3"
+  }
+}

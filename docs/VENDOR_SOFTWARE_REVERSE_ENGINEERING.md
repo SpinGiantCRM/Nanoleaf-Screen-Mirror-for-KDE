@@ -171,6 +171,16 @@ update contains no established backup of the loader or factory storage. Changing
 clear headers, passing the container to a generic WCH tool or trusting a loader
 product name would not establish recoverability.
 
+**Strengthened 2026-10-16.** Reading the updater's actual flash loop turns
+"forwards prepared records" into a decisive negative: it slices the downloaded
+image at 61-byte boundaries and writes each slice **verbatim**, with no decode,
+decrypt, decompress, unpack, checksum construction or re-encoding anywhere between
+download and device. The host therefore holds no firmware key material at all, and
+the firmware-via-the-application route is closed rather than unexplored. See
+[the firmware-app route](FIRMWARE_APP_ROUTE.md), which also records the exact
+official block opcodes and two tempting false positives (a golden-ratio constant
+read as a TEA delta, and an embedded `llhttp` HTTP parser read as a USB engine).
+
 ## Practical consequences
 
 - Keep our acknowledged serial transactions. The inspected 2.2.4/3.0.1 path

@@ -1,0 +1,211 @@
+{
+  "images": [
+    {
+      "name": "1.1.0.firmware",
+      "bytes": 10736,
+      "sha256": "1ffcf5900dee6ae70f49623fd1ed047b0d923754bc9a4224a99c193a37b71ffa"
+    },
+    {
+      "name": "1.2.0.firmware",
+      "bytes": 10736,
+      "sha256": "1a50962b641d9ba8a4c5f5a0c2fb82e55924700b45b030bc020d43e28a5f274c"
+    },
+    {
+      "name": "1.3.0.firmware",
+      "bytes": 10797,
+      "sha256": "9a5f84be343e57238c95ca7d6acac1ddf6364bd59c39e646df8519c4e9419518"
+    },
+    {
+      "name": "1.4.0.firmware",
+      "bytes": 10370,
+      "sha256": "de7f11f76c9ad8ac6bb6e2595c89d5ce8da39a9ace7155cc4fd6d5e61c99f3a2"
+    },
+    {
+      "name": "1.5.0.firmware",
+      "bytes": 10431,
+      "sha256": "05ae98ac932d18fb9bf1579e744401827f9ac068347cdb968426363ec45ef3de"
+    }
+  ],
+  "records": 870,
+  "block_sweep": {
+    "size=4,start=3": {
+      "observed": {
+        "blocks": 12180,
+        "distinct": 9674,
+        "duplicate_instances": 2506,
+        "max_multiplicity": 35
+      },
+      "random_control": {
+        "blocks": 12180,
+        "distinct": 12180,
+        "duplicate_instances": 0,
+        "max_multiplicity": 1
+      },
+      "excess_duplicates": 2506
+    },
+    "size=4,start=0": {
+      "observed": {
+        "blocks": 13050,
+        "distinct": 11113,
+        "duplicate_instances": 1937,
+        "max_multiplicity": 35
+      },
+      "random_control": {
+        "blocks": 13050,
+        "distinct": 13050,
+        "duplicate_instances": 0,
+        "max_multiplicity": 1
+      },
+      "excess_duplicates": 1937
+    },
+    "size=8,start=3": {
+      "observed": {
+        "blocks": 6090,
+        "distinct": 4837,
+        "duplicate_instances": 1253,
+        "max_multiplicity": 35
+      },
+      "random_control": {
+        "blocks": 6090,
+        "distinct": 6090,
+        "duplicate_instances": 0,
+        "max_multiplicity": 1
+      },
+      "excess_duplicates": 1253
+    },
+    "size=8,start=0": {
+      "observed": {
+        "blocks": 6090,
+        "distinct": 5406,
+        "duplicate_instances": 684,
+        "max_multiplicity": 25
+      },
+      "random_control": {
+        "blocks": 6090,
+        "distinct": 6090,
+        "duplicate_instances": 0,
+        "max_multiplicity": 1
+      },
+      "excess_duplicates": 684
+    },
+    "size=16,start=3": {
+      "observed": {
+        "blocks": 2610,
+        "distinct": 2326,
+        "duplicate_instances": 284,
+        "max_multiplicity": 15
+      },
+      "random_control": {
+        "blocks": 2610,
+        "distinct": 2610,
+        "duplicate_instances": 0,
+        "max_multiplicity": 1
+      },
+      "excess_duplicates": 284
+    },
+    "size=16,start=0": {
+      "observed": {
+        "blocks": 2610,
+        "distinct": 2471,
+        "duplicate_instances": 139,
+        "max_multiplicity": 5
+      },
+      "random_control": {
+        "blocks": 2610,
+        "distinct": 2610,
+        "duplicate_instances": 0,
+        "max_multiplicity": 1
+      },
+      "excess_duplicates": 139
+    }
+  },
+  "position_independence": {
+    "distinct_data_blocks": 4837,
+    "blocks_seen_at_multiple_positions": 517,
+    "share_percent": 10.6884,
+    "random_control_duplicated_blocks": 0,
+    "examples": [
+      {
+        "block_hex": "fe3a08f980cc3a3b",
+        "positions": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "block_hex": "e9b356fc9fc49889",
+        "positions": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "block_hex": "626fc3c233910c38",
+        "positions": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "block_hex": "4bd36241deec1bad",
+        "positions": [
+          0,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "block_hex": "f5fc62c328ef0f32",
+        "positions": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "block_hex": "4e4325083fba8d64",
+        "positions": [
+          0,
+          1,
+          3,
+          4,
+          5
+        ]
+      }
+    ]
+  },
+  "uniform_data_records": {
+    "1.5.0.firmware": [
+      {
+        "record_index": 170,
+        "block_hex": "e9b356fc9fc49889"
+      }
+    ]
+  },
+  "trailer_dependence": {
+    "data_fields": 838,
+    "data_fields_with_conflicting_trailers": 32,
+    "conclusion": "trailer is not a function of the data field alone"
+  },
+  "note": "Duplicate ciphertext blocks establish plaintext equality structure. Reuse across positions establishes position-independent block encryption. Neither yields plaintext, the key or the cipher."
+}

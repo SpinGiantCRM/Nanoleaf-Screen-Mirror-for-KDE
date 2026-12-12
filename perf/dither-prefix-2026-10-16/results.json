@@ -1,0 +1,90 @@
+{
+  "model": "eight-phase dither versus shortened-prefix selection",
+  "generated_only": true,
+  "zones": 48,
+  "frames": 64,
+  "transaction_ms_model": {
+    "formula": "3.0 + 0.383 * (zones - 1)",
+    "source": "measured acknowledged short-payload probe, 48-zone NL82K2"
+  },
+  "rows": [
+    {
+      "target": "uniform integer grey 128",
+      "byte-exact": {
+        "mean_prefix_zones": 1.0,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 3.0
+      },
+      "keyed": {
+        "mean_prefix_zones": 1.0,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 3.0
+      }
+    },
+    {
+      "target": "uniform fractional grey 128.4",
+      "byte-exact": {
+        "mean_prefix_zones": 45.33,
+        "full_frame_fraction": 0.2381,
+        "mean_transaction_ms": 19.98
+      },
+      "keyed": {
+        "mean_prefix_zones": 1.0,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 3.0
+      }
+    },
+    {
+      "target": "uniform dim fractional 24.7",
+      "byte-exact": {
+        "mean_prefix_zones": 45.98,
+        "full_frame_fraction": 0.254,
+        "mean_transaction_ms": 20.23
+      },
+      "keyed": {
+        "mean_prefix_zones": 1.0,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 3.0
+      }
+    },
+    {
+      "target": "fractional gradient",
+      "byte-exact": {
+        "mean_prefix_zones": 45.22,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 19.94
+      },
+      "keyed": {
+        "mean_prefix_zones": 1.0,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 3.0
+      }
+    },
+    {
+      "target": "random calibrated colour",
+      "byte-exact": {
+        "mean_prefix_zones": 46.33,
+        "full_frame_fraction": 0.381,
+        "mean_transaction_ms": 20.36
+      },
+      "keyed": {
+        "mean_prefix_zones": 1.0,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 3.0
+      }
+    },
+    {
+      "target": "mostly black, two lit zones",
+      "byte-exact": {
+        "mean_prefix_zones": 12.62,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 7.45
+      },
+      "keyed": {
+        "mean_prefix_zones": 1.0,
+        "full_frame_fraction": 0.0,
+        "mean_transaction_ms": 3.0
+      }
+    }
+  ]
+}

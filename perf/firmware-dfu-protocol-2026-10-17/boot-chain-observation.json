@@ -1,0 +1,50 @@
+{
+  "date": "2026-10-17",
+  "experiment": "power-cycle boot-chain enumeration order",
+  "purpose": "Test whether the vendor loader (NLUSB-BL) is reachable by power-cycling the device, which would make the DFU reversion route application-independent.",
+  "device_operation_performed": "physical unplug and replug by the operator",
+  "commands_sent_to_device": 0,
+  "method": {
+    "primary": "journalctl -k -f following ALL kernel USB messages; the display filter (/usb|hidraw|nanoleaf|NLUSB|8202/) is a superset, because every USB enumeration on every port logs a 'new ... USB device number N using ...' line. A loader appearing under any VID, PID or product string would therefore have been recorded.",
+    "secondary": "1 Hz poll of /sys/bus/usb/devices/*/product, self-proving because it logged the device's current state before the event.",
+    "raw_private_log": "~/.local/state/nanoleaf-tests/boot-chain-2026-10-17/ (not committed; contains serial identifiers)"
+  },
+  "events": [
+    {
+      "at": "2026-10-17T09:27:04+10:30",
+      "event": "disconnect",
+      "kernel_message": "usb 3-1: USB disconnect, device number 2"
+    },
+    {
+      "at": "2026-10-17T09:27:15+10:30",
+      "event": "enumeration",
+      "kernel_message": "usb 3-1: new full-speed USB device number 3 using xhci_hcd",
+      "idVendor": "37fa",
+      "idProduct": "8202",
+      "bcdDevice": "1.05",
+      "product": "PC Screen Mirror LS",
+      "bound_driver": "usbhid / hid-generic, HID interface bound as hidraw3"
+    }
+  ],
+  "enumeration_count": 1,
+  "loader_product_name_searched_for": "NLUSB-BL",
+  "loader_enumeration_observed": false,
+  "quiet_window_after_enumeration_seconds": 90,
+  "result": "The device returned as the application and never as NLUSB-BL. A power cycle does not enter the vendor loader on a healthy unit, not even transiently.",
+  "controls": [
+    "Capture proven live before the event: the sysfs poller had logged state=|PC Screen Mirror LS and the kernel follow logged its own start marker.",
+    "The disconnect itself was recorded, proving the capture saw the power-cycle event rather than only a later state.",
+    "The same capture format had previously recorded this unit's boot-time enumeration, so the product-string format is known to it."
+  ],
+  "what_this_establishes": [
+    "Power-up of a healthy unit enumerates the application only; no loader appears.",
+    "A replug is therefore not a route into the loader for a healthy unit."
+  ],
+  "what_this_does_not_establish": [
+    "It does not test the damaged-application case. A boot shim at the reset vector that validated the application before handing off would pass through to the app here and fall through to the loader only when the app were invalid, producing exactly the single enumeration observed. Distinguishing that design requires damaging the application, which is the gated action itself.",
+    "It does not prove the loader is unreachable by other means (a strap, button, timeout or specific USB condition). No such mechanism is documented.",
+    "It cannot exclude a loader that ran and handed off to the application before completing USB enumeration, since such a loader would never appear in the kernel log. That case would also leave the loader unreachable to any host, so it is not a recovery entry either."
+  ],
+  "safety_significance": "The most attractive recovery hypothesis - replug a wedged unit to get the loader back - is not supported. Loader entry is therefore less recoverable than previously assumed, not more; the cheap escape hatch does not exist.",
+  "device_state_after": "PC Screen Mirror LS in application mode, HID interface bound as hidraw3. A read-only identity round-trip (usb_info; getters 0x0a/0x0b/0x0d/0x06/0x08 only) then answered on the same day - model NL82K2, firmware raw [21] = 0x15 = 1.5.0, hardware ascii 11, manufacturer ascii G, 48 reported zones, power 1, brightness 16 - so the controller returned healthy and in its original power/brightness state."
+}

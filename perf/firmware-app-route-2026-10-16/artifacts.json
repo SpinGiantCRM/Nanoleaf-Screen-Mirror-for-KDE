@@ -1,0 +1,74 @@
+{
+  "mode": "artifacts",
+  "files": [
+    {
+      "file": "2.2.4-libColorCalibration.dll",
+      "bytes": 20992,
+      "golden64_constant_0x9E3779B97F4A7C15": 0,
+      "crypto_constants": "none",
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    },
+    {
+      "file": "2.2.4-libScreenMirror.dll",
+      "bytes": 283648,
+      "golden64_constant_0x9E3779B97F4A7C15": 0,
+      "crypto_constants": "none",
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    },
+    {
+      "file": "3.0.1-libColorCalibration.dll",
+      "bytes": 36648,
+      "golden64_constant_0x9E3779B97F4A7C15": 0,
+      "crypto_constants": "none",
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    },
+    {
+      "file": "3.0.1-libScreenMirror.dll",
+      "bytes": 299304,
+      "golden64_constant_0x9E3779B97F4A7C15": 0,
+      "crypto_constants": "none",
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    },
+    {
+      "file": "node-napi-v4.node",
+      "bytes": 413696,
+      "golden64_constant_0x9E3779B97F4A7C15": 0,
+      "crypto_constants": "none",
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    },
+    {
+      "file": "screen-mirror-win32-x64-UKW62EDM.node",
+      "bytes": 889856,
+      "golden64_constant_0x9E3779B97F4A7C15": 4,
+      "crypto_constants": {
+        "TEA/XTEA delta 0x9E3779B9 (bare 32-bit)": {
+          "occurrences": 4,
+          "bare_32bit": 0
+        }
+      },
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    },
+    {
+      "file": "usb.win32-x64-msvc-QJLKMA3E.node",
+      "bytes": 1854976,
+      "golden64_constant_0x9E3779B97F4A7C15": 0,
+      "crypto_constants": "none",
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    },
+    {
+      "file": "usb.win32-x64-msvc.node",
+      "bytes": 1854976,
+      "golden64_constant_0x9E3779B97F4A7C15": 0,
+      "crypto_constants": "none",
+      "mentions_NLUSB": false,
+      "mentions_firmware": 0
+    }
+  ]
+}

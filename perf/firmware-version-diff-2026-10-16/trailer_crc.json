@@ -1,0 +1,267 @@
+{
+  "constraints": [
+    {
+      "pair": [
+        "1.1.0.firmware",
+        "1.2.0.firmware"
+      ],
+      "records": 26,
+      "version_delta": "0x03",
+      "distinct_trailer_xors": 1,
+      "trailer_xor": "03f0",
+      "all_records_agree": true,
+      "index_bytes_match": true
+    },
+    {
+      "pair": [
+        "1.3.0.firmware",
+        "1.4.0.firmware"
+      ],
+      "records": 6,
+      "version_delta": "0x07",
+      "distinct_trailer_xors": 1,
+      "trailer_xor": "06b0",
+      "all_records_agree": true,
+      "index_bytes_match": true
+    }
+  ],
+  "constraints_used": [
+    {
+      "version_delta": "0x03",
+      "trailer_xor": "0x03f0"
+    },
+    {
+      "version_delta": "0x07",
+      "trailer_xor": "0x06b0"
+    }
+  ],
+  "solution": {
+    "candidates": [
+      {
+        "direction": "lsb",
+        "poly": "0xa001",
+        "message_length": 59,
+        "delta_position": 0,
+        "trailing_bytes_after_delta": 58,
+        "proper_reflected_poly": true
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa001",
+        "message_length": 60,
+        "delta_position": 1,
+        "trailing_bytes_after_delta": 58,
+        "proper_reflected_poly": true
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa001",
+        "message_length": 61,
+        "delta_position": 2,
+        "trailing_bytes_after_delta": 58,
+        "proper_reflected_poly": true
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa001",
+        "message_length": 62,
+        "delta_position": 3,
+        "trailing_bytes_after_delta": 58,
+        "proper_reflected_poly": true
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa001",
+        "message_length": 63,
+        "delta_position": 4,
+        "trailing_bytes_after_delta": 58,
+        "proper_reflected_poly": true
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa001",
+        "message_length": 64,
+        "delta_position": 5,
+        "trailing_bytes_after_delta": 58,
+        "proper_reflected_poly": true
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa001",
+        "message_length": 65,
+        "delta_position": 6,
+        "trailing_bytes_after_delta": 58,
+        "proper_reflected_poly": true
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 57,
+        "delta_position": 50,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 58,
+        "delta_position": 51,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 59,
+        "delta_position": 52,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 60,
+        "delta_position": 53,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 61,
+        "delta_position": 54,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 62,
+        "delta_position": 55,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 63,
+        "delta_position": 56,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 64,
+        "delta_position": 57,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      },
+      {
+        "direction": "lsb",
+        "poly": "0xa080",
+        "message_length": 65,
+        "delta_position": 58,
+        "trailing_bytes_after_delta": 6,
+        "proper_reflected_poly": false
+      }
+    ],
+    "count": 16
+  },
+  "surviving_polynomials": [
+    "0xa001",
+    "0xa080"
+  ],
+  "hypothesis_test": {
+    "blind_combinations": 4096,
+    "expected_false_positives": 0.12,
+    "findings": [
+      {
+        "image": "1.5.0.firmware",
+        "record_index": 170,
+        "poly": "0xa001",
+        "init": "0xffff",
+        "xorout": "0x0000",
+        "byte_order": "be",
+        "plaintext_byte": "0x00",
+        "ciphertext_block": "e9b356fc9fc49889"
+      }
+    ],
+    "reading": "Expected false positives are of the same order as any single hit, so this test corroborates a pre-specified candidate; it does not discover one on its own."
+  },
+  "improper_candidates": [
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    },
+    {
+      "poly": "0xa080",
+      "reason": "reflected CRC polynomial with the x^0 term clear is improper",
+      "values": [
+        "0x03f0",
+        "0x06b0"
+      ]
+    }
+  ],
+  "note": "The CRC polynomial and message layout (version||index||plaintext, 59 bytes, version byte first) are fixed by the plaintext-free version-difference constraints. init/xorout cancel in a difference and are only constrained by the independent record test. No decryption, no key."
+}

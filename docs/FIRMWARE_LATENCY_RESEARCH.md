@@ -98,12 +98,19 @@ The application archive contains a USB-specific controller implementation that:
   reboot and wait for the application device to reappear.
 - Awaits the ordinary zone-frame reply. This inspection found no demonstrated
   faster alternate USB streaming command in that controller implementation.
+- Applies **no transformation** to firmware blocks: the downloaded image is sliced
+  at 61-byte boundaries and written verbatim, so the key is not on the host.
 
 These are static observations of this exact official package, not a supported
 Linux updater, a live firmware-server result for this device, or proof that its
 bootloader is currently healthy. No proprietary code or installer is committed.
 The firmware blocks are consumed from the downloaded image; that does not tell
-us how to construct or sign an acceptable custom image.
+us how to construct or sign an acceptable custom image. A later pass reads the
+actual flash loop and settles the question: the blocks are written **verbatim**,
+with no host-side decoding of any kind, so the application is a transport and not
+a place to look for the key. [The firmware-app route](FIRMWARE_APP_ROUTE.md)
+records that closure, the exact official block opcodes and the false positives it
+produced along the way.
 
 One metadata-only request to `https://firmware.nanoleaf.me/smartdownload` used the
 confirmed model and version fields **without a serial number**. It returned

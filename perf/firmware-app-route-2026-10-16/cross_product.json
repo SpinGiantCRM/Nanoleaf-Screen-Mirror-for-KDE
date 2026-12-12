@@ -1,0 +1,31 @@
+{
+  "mode": "compare",
+  "files": [
+    {
+      "file": "6.5.1.firmware",
+      "sha256": "faefe01d2d03b6e0565ee17dc135ce7f7e58c4b057a32849810ed149511f61b0",
+      "bytes": 8913776,
+      "entropy_bits_per_byte": 7.9405,
+      "structure_signatures": {
+        "gzip": 41786,
+        "squashfs (hsqs)": 1594276,
+        "JFFS2 node magic": 72517,
+        "uImage/kernel version": 125,
+        "MIPS kernel tag": 112
+      },
+      "printable_runs_6plus": 14254,
+      "longest_printable_run": 207,
+      "is_multiple_of_61": false
+    },
+    {
+      "file": "1.5.0.firmware",
+      "sha256": "05ae98ac932d18fb9bf1579e744401827f9ac068347cdb968426363ec45ef3de",
+      "bytes": 10431,
+      "entropy_bits_per_byte": 7.9276,
+      "structure_signatures": "none",
+      "printable_runs_6plus": 17,
+      "longest_printable_run": 9,
+      "is_multiple_of_61": true
+    }
+  ]
+}

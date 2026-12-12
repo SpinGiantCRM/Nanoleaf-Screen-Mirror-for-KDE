@@ -82,6 +82,24 @@ WCH ISP availability. A command handled by working application code is not an
 independent route after that code fails. An inaccessible GPIO could also make
 factory entry incompatible with the closed-case requirement.
 
+Two details from the manufacturer documentation narrow this further (17 October
+2026, documentation only). First, the strap is only *consulted once the loader is
+running*: §6.2 selects the power-on start address, and with that option set to the
+application the loader never executes at boot, so no pin condition can revive it.
+Second, §6.6 states that a part with no bootloader in flash needs an external
+dedicated programmer for its first programming — the loader is flash-resident
+code, optional and vendor-preloaded, not silicon.
+
+That interacts with the [power-cycle measurement](FIRMWARE_DFU_PROTOCOL.md): a
+WCH loader that runs first at power-on enumerates over USB with PID `0x55e0`
+before handing off. The measured replug produced exactly one enumeration, as the
+application (`37fa:8202`, `PC Screen Mirror LS`), so under the CH552 lead the
+stock loader is not being started at power-up — either its start option points at
+the application, or it is absent or replaced by Nanoleaf's `NLUSB-BL` loader,
+which is entered only by application command `0x04`. The CH552 lead therefore
+carries one fewer hope than a bare chip identification would suggest: identifying
+the silicon would not by itself expose a boot-time loader to strapping.
+
 | Required capability | Evidence for this dongle |
 | --- | --- |
 | Exact MCU and loader layout | Unconfirmed; CH552 remains a lead |

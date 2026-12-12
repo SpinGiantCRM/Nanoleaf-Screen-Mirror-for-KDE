@@ -1,0 +1,884 @@
+{
+  "inventory": {
+    "1.1.0.firmware": {
+      "bytes": 10736,
+      "records": 176,
+      "sha256": "1ffcf5900dee6ae70f49623fd1ed047b0d923754bc9a4224a99c193a37b71ffa",
+      "version_byte_histogram": {
+        "0x11": 176
+      },
+      "index_field_sequential": true
+    },
+    "1.2.0.firmware": {
+      "bytes": 10736,
+      "records": 176,
+      "sha256": "1a50962b641d9ba8a4c5f5a0c2fb82e55924700b45b030bc020d43e28a5f274c",
+      "version_byte_histogram": {
+        "0x12": 176
+      },
+      "index_field_sequential": true
+    },
+    "1.3.0.firmware": {
+      "bytes": 10797,
+      "records": 177,
+      "sha256": "9a5f84be343e57238c95ca7d6acac1ddf6364bd59c39e646df8519c4e9419518",
+      "version_byte_histogram": {
+        "0x13": 177
+      },
+      "index_field_sequential": true
+    },
+    "1.4.0.firmware": {
+      "bytes": 10370,
+      "records": 170,
+      "sha256": "de7f11f76c9ad8ac6bb6e2595c89d5ce8da39a9ace7155cc4fd6d5e61c99f3a2",
+      "version_byte_histogram": {
+        "0x14": 170
+      },
+      "index_field_sequential": true
+    },
+    "1.5.0.firmware": {
+      "bytes": 10431,
+      "records": 171,
+      "sha256": "05ae98ac932d18fb9bf1579e744401827f9ac068347cdb968426363ec45ef3de",
+      "version_byte_histogram": {
+        "0x15": 171
+      },
+      "index_field_sequential": true
+    }
+  },
+  "chronological_order": [
+    "1.1.0.firmware",
+    "1.2.0.firmware",
+    "1.3.0.firmware",
+    "1.4.0.firmware",
+    "1.5.0.firmware"
+  ],
+  "adjacent_comparisons": [
+    {
+      "pair": [
+        "1.1.0.firmware",
+        "1.2.0.firmware"
+      ],
+      "records_compared": 176,
+      "aligned": {
+        "blocks": 1232,
+        "identical_blocks": 344,
+        "percent": 27.9221,
+        "whole_records_identical": 26,
+        "whole_record_percent": 14.7727
+      },
+      "control_index_shuffled_percent": 0.0,
+      "control_position_shuffled_percent": 0.4898,
+      "identical_record_runs": {
+        "count": 12,
+        "longest": 6,
+        "top": [
+          6,
+          3,
+          3,
+          3,
+          2,
+          2,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "pair": [
+        "1.2.0.firmware",
+        "1.3.0.firmware"
+      ],
+      "records_compared": 176,
+      "aligned": {
+        "blocks": 1232,
+        "identical_blocks": 19,
+        "percent": 1.5422,
+        "whole_records_identical": 0,
+        "whole_record_percent": 0.0
+      },
+      "control_index_shuffled_percent": 0.0,
+      "control_position_shuffled_percent": 0.0816,
+      "identical_record_runs": {
+        "count": 0,
+        "longest": 0,
+        "top": []
+      }
+    },
+    {
+      "pair": [
+        "1.3.0.firmware",
+        "1.4.0.firmware"
+      ],
+      "records_compared": 170,
+      "aligned": {
+        "blocks": 1190,
+        "identical_blocks": 208,
+        "percent": 17.479,
+        "whole_records_identical": 6,
+        "whole_record_percent": 3.5294
+      },
+      "control_index_shuffled_percent": 0.0,
+      "control_position_shuffled_percent": 0.0,
+      "identical_record_runs": {
+        "count": 6,
+        "longest": 1,
+        "top": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "pair": [
+        "1.4.0.firmware",
+        "1.5.0.firmware"
+      ],
+      "records_compared": 170,
+      "aligned": {
+        "blocks": 1190,
+        "identical_blocks": 21,
+        "percent": 1.7647,
+        "whole_records_identical": 0,
+        "whole_record_percent": 0.0
+      },
+      "control_index_shuffled_percent": 0.0,
+      "control_position_shuffled_percent": 0.084,
+      "identical_record_runs": {
+        "count": 0,
+        "longest": 0,
+        "top": []
+      }
+    }
+  ],
+  "endpoint_comparison": {
+    "1.1.0.firmware->1.5.0.firmware": {
+      "pair": [
+        "1.1.0.firmware",
+        "1.5.0.firmware"
+      ],
+      "records_compared": 171,
+      "aligned": {
+        "blocks": 1197,
+        "identical_blocks": 17,
+        "percent": 1.4202,
+        "whole_records_identical": 0,
+        "whole_record_percent": 0.0
+      },
+      "control_index_shuffled_percent": 0.0,
+      "control_position_shuffled_percent": 0.0,
+      "identical_record_runs": {
+        "count": 0,
+        "longest": 0,
+        "top": []
+      }
+    }
+  },
+  "block_set_analysis": {
+    "1.1.0.firmware->1.2.0.firmware": {
+      "pair": [
+        "1.1.0.firmware",
+        "1.2.0.firmware"
+      ],
+      "blocks_a": 1232,
+      "blocks_b": 1232,
+      "distinct_a": 1181,
+      "distinct_b": 1182,
+      "shared_distinct_blocks": 444,
+      "shared_percent_of_smaller": 37.5953,
+      "jaccard_percent": 23.1371,
+      "random_control_shared": 0,
+      "lcs_blocks": 478,
+      "lcs_percent_of_min": 38.7987,
+      "lcs_random_control": 41,
+      "lcs_random_control_percent": 3.3279
+    },
+    "1.1.0.firmware->1.3.0.firmware": {
+      "pair": [
+        "1.1.0.firmware",
+        "1.3.0.firmware"
+      ],
+      "blocks_a": 1232,
+      "blocks_b": 1239,
+      "distinct_a": 1181,
+      "distinct_b": 1180,
+      "shared_distinct_blocks": 63,
+      "shared_percent_of_smaller": 5.339,
+      "jaccard_percent": 2.7415,
+      "random_control_shared": 0,
+      "lcs_blocks": 63,
+      "lcs_percent_of_min": 5.1136,
+      "lcs_random_control": 15,
+      "lcs_random_control_percent": 1.2175
+    },
+    "1.1.0.firmware->1.4.0.firmware": {
+      "pair": [
+        "1.1.0.firmware",
+        "1.4.0.firmware"
+      ],
+      "blocks_a": 1232,
+      "blocks_b": 1190,
+      "distinct_a": 1181,
+      "distinct_b": 1135,
+      "shared_distinct_blocks": 43,
+      "shared_percent_of_smaller": 3.7885,
+      "jaccard_percent": 1.8918,
+      "random_control_shared": 0,
+      "lcs_blocks": 48,
+      "lcs_percent_of_min": 4.0336,
+      "lcs_random_control": 16,
+      "lcs_random_control_percent": 1.3445
+    },
+    "1.1.0.firmware->1.5.0.firmware": {
+      "pair": [
+        "1.1.0.firmware",
+        "1.5.0.firmware"
+      ],
+      "blocks_a": 1232,
+      "blocks_b": 1197,
+      "distinct_a": 1181,
+      "distinct_b": 1143,
+      "shared_distinct_blocks": 71,
+      "shared_percent_of_smaller": 6.2117,
+      "jaccard_percent": 3.1514,
+      "random_control_shared": 0,
+      "lcs_blocks": 74,
+      "lcs_percent_of_min": 6.1821,
+      "lcs_random_control": 20,
+      "lcs_random_control_percent": 1.6708
+    },
+    "1.2.0.firmware->1.3.0.firmware": {
+      "pair": [
+        "1.2.0.firmware",
+        "1.3.0.firmware"
+      ],
+      "blocks_a": 1232,
+      "blocks_b": 1239,
+      "distinct_a": 1182,
+      "distinct_b": 1180,
+      "shared_distinct_blocks": 57,
+      "shared_percent_of_smaller": 4.8305,
+      "jaccard_percent": 2.4729,
+      "random_control_shared": 0,
+      "lcs_blocks": 55,
+      "lcs_percent_of_min": 4.4643,
+      "lcs_random_control": 15,
+      "lcs_random_control_percent": 1.2175
+    },
+    "1.2.0.firmware->1.4.0.firmware": {
+      "pair": [
+        "1.2.0.firmware",
+        "1.4.0.firmware"
+      ],
+      "blocks_a": 1232,
+      "blocks_b": 1190,
+      "distinct_a": 1182,
+      "distinct_b": 1135,
+      "shared_distinct_blocks": 64,
+      "shared_percent_of_smaller": 5.6388,
+      "jaccard_percent": 2.8407,
+      "random_control_shared": 0,
+      "lcs_blocks": 67,
+      "lcs_percent_of_min": 5.6303,
+      "lcs_random_control": 17,
+      "lcs_random_control_percent": 1.4286
+    },
+    "1.2.0.firmware->1.5.0.firmware": {
+      "pair": [
+        "1.2.0.firmware",
+        "1.5.0.firmware"
+      ],
+      "blocks_a": 1232,
+      "blocks_b": 1197,
+      "distinct_a": 1182,
+      "distinct_b": 1143,
+      "shared_distinct_blocks": 76,
+      "shared_percent_of_smaller": 6.6492,
+      "jaccard_percent": 3.3793,
+      "random_control_shared": 0,
+      "lcs_blocks": 83,
+      "lcs_percent_of_min": 6.934,
+      "lcs_random_control": 19,
+      "lcs_random_control_percent": 1.5873
+    },
+    "1.3.0.firmware->1.4.0.firmware": {
+      "pair": [
+        "1.3.0.firmware",
+        "1.4.0.firmware"
+      ],
+      "blocks_a": 1239,
+      "blocks_b": 1190,
+      "distinct_a": 1180,
+      "distinct_b": 1135,
+      "shared_distinct_blocks": 192,
+      "shared_percent_of_smaller": 16.9163,
+      "jaccard_percent": 9.0438,
+      "random_control_shared": 0,
+      "lcs_blocks": 221,
+      "lcs_percent_of_min": 18.5714,
+      "lcs_random_control": 31,
+      "lcs_random_control_percent": 2.605
+    },
+    "1.3.0.firmware->1.5.0.firmware": {
+      "pair": [
+        "1.3.0.firmware",
+        "1.5.0.firmware"
+      ],
+      "blocks_a": 1239,
+      "blocks_b": 1197,
+      "distinct_a": 1180,
+      "distinct_b": 1143,
+      "shared_distinct_blocks": 63,
+      "shared_percent_of_smaller": 5.5118,
+      "jaccard_percent": 2.7876,
+      "random_control_shared": 0,
+      "lcs_blocks": 60,
+      "lcs_percent_of_min": 5.0125,
+      "lcs_random_control": 19,
+      "lcs_random_control_percent": 1.5873
+    },
+    "1.4.0.firmware->1.5.0.firmware": {
+      "pair": [
+        "1.4.0.firmware",
+        "1.5.0.firmware"
+      ],
+      "blocks_a": 1190,
+      "blocks_b": 1197,
+      "distinct_a": 1135,
+      "distinct_b": 1143,
+      "shared_distinct_blocks": 102,
+      "shared_percent_of_smaller": 8.9868,
+      "jaccard_percent": 4.6875,
+      "random_control_shared": 0,
+      "lcs_blocks": 109,
+      "lcs_percent_of_min": 9.1597,
+      "lcs_random_control": 20,
+      "lcs_random_control_percent": 1.6807
+    }
+  },
+  "key_fixedness": {
+    "1.1.0.firmware": {
+      "top_blocks": [
+        {
+          "block_hex": "e9b356fc9fc49889",
+          "count": 8
+        },
+        {
+          "block_hex": "fe3a08f980cc3a3b",
+          "count": 7
+        },
+        {
+          "block_hex": "c8e78762eb3b39b9",
+          "count": 4
+        },
+        {
+          "block_hex": "71f9e3f0100f1a8d",
+          "count": 3
+        },
+        {
+          "block_hex": "5e2f5b88e00b7f43",
+          "count": 3
+        },
+        {
+          "block_hex": "ba467ecd854be81c",
+          "count": 3
+        },
+        {
+          "block_hex": "626fc3c233910c38",
+          "count": 3
+        },
+        {
+          "block_hex": "4bd36241deec1bad",
+          "count": 3
+        }
+      ],
+      "within_vs_across": {
+        "duplicate_pairs": 96,
+        "within_same_record": 29,
+        "across_different_records": 67,
+        "conclusion": "records share a key (global key)"
+      },
+      "uniform_records": []
+    },
+    "1.2.0.firmware": {
+      "top_blocks": [
+        {
+          "block_hex": "fe3a08f980cc3a3b",
+          "count": 7
+        },
+        {
+          "block_hex": "e9b356fc9fc49889",
+          "count": 6
+        },
+        {
+          "block_hex": "71f9e3f0100f1a8d",
+          "count": 3
+        },
+        {
+          "block_hex": "5e2f5b88e00b7f43",
+          "count": 3
+        },
+        {
+          "block_hex": "ced02abcf53a4a3b",
+          "count": 3
+        },
+        {
+          "block_hex": "626fc3c233910c38",
+          "count": 3
+        },
+        {
+          "block_hex": "4bd36241deec1bad",
+          "count": 3
+        },
+        {
+          "block_hex": "f5fc62c328ef0f32",
+          "count": 3
+        }
+      ],
+      "within_vs_across": {
+        "duplicate_pairs": 81,
+        "within_same_record": 24,
+        "across_different_records": 57,
+        "conclusion": "records share a key (global key)"
+      },
+      "uniform_records": []
+    },
+    "1.3.0.firmware": {
+      "top_blocks": [
+        {
+          "block_hex": "fe3a08f980cc3a3b",
+          "count": 7
+        },
+        {
+          "block_hex": "e9b356fc9fc49889",
+          "count": 5
+        },
+        {
+          "block_hex": "b582431b8d7ce02e",
+          "count": 3
+        },
+        {
+          "block_hex": "465ab0572399f81c",
+          "count": 3
+        },
+        {
+          "block_hex": "8379ddacb41f4d42",
+          "count": 3
+        },
+        {
+          "block_hex": "37f8d508dd8aa7c6",
+          "count": 3
+        },
+        {
+          "block_hex": "8ff49fe580ae4e5a",
+          "count": 3
+        },
+        {
+          "block_hex": "b999b64787306fe0",
+          "count": 3
+        }
+      ],
+      "within_vs_across": {
+        "duplicate_pairs": 91,
+        "within_same_record": 22,
+        "across_different_records": 69,
+        "conclusion": "records share a key (global key)"
+      },
+      "uniform_records": []
+    },
+    "1.4.0.firmware": {
+      "top_blocks": [
+        {
+          "block_hex": "fe3a08f980cc3a3b",
+          "count": 7
+        },
+        {
+          "block_hex": "e9b356fc9fc49889",
+          "count": 5
+        },
+        {
+          "block_hex": "b582431b8d7ce02e",
+          "count": 3
+        },
+        {
+          "block_hex": "8379ddacb41f4d42",
+          "count": 3
+        },
+        {
+          "block_hex": "37f8d508dd8aa7c6",
+          "count": 3
+        },
+        {
+          "block_hex": "8ff49fe580ae4e5a",
+          "count": 3
+        },
+        {
+          "block_hex": "b999b64787306fe0",
+          "count": 3
+        },
+        {
+          "block_hex": "fe8151180a4bd06c",
+          "count": 3
+        }
+      ],
+      "within_vs_across": {
+        "duplicate_pairs": 86,
+        "within_same_record": 22,
+        "across_different_records": 64,
+        "conclusion": "records share a key (global key)"
+      },
+      "uniform_records": []
+    },
+    "1.5.0.firmware": {
+      "top_blocks": [
+        {
+          "block_hex": "e9b356fc9fc49889",
+          "count": 10
+        },
+        {
+          "block_hex": "fe3a08f980cc3a3b",
+          "count": 7
+        },
+        {
+          "block_hex": "38467a6177351071",
+          "count": 4
+        },
+        {
+          "block_hex": "9fdc106031bc5b94",
+          "count": 3
+        },
+        {
+          "block_hex": "2a60962221cd0b59",
+          "count": 3
+        },
+        {
+          "block_hex": "52be11140cc14174",
+          "count": 3
+        },
+        {
+          "block_hex": "e7245a360fe5769e",
+          "count": 3
+        },
+        {
+          "block_hex": "1f8c326ace462e5b",
+          "count": 3
+        }
+      ],
+      "within_vs_across": {
+        "duplicate_pairs": 113,
+        "within_same_record": 40,
+        "across_different_records": 73,
+        "conclusion": "records share a key (global key)"
+      },
+      "uniform_records": [
+        {
+          "record_index": 170,
+          "block_hex": "e9b356fc9fc49889"
+        }
+      ]
+    }
+  },
+  "version_invariant_blocks": [
+    {
+      "block_hex": "fe3a08f980cc3a3b",
+      "occurrences": 7,
+      "positions": [
+        "r0b2",
+        "r0b3",
+        "r0b4",
+        "r0b5",
+        "r0b6",
+        "r1b0",
+        "r1b1"
+      ],
+      "identical_in_all_images": true
+    }
+  ],
+  "constant_plaintext_blocks": [
+    "e9b356fc9fc49889",
+    "fe3a08f980cc3a3b"
+  ],
+  "repetition_excluding_constants": {
+    "1.1.0.firmware": {
+      "blocks": 1232,
+      "excluded_constants": [
+        "e9b356fc9fc49889",
+        "fe3a08f980cc3a3b"
+      ],
+      "duplicated_blocks": 30,
+      "within_same_record": 5,
+      "across_different_records": 42,
+      "distinct_record_pairs": 31,
+      "random_control_duplicated_blocks": 0,
+      "random_control_across_pairs": 0,
+      "conclusion": "records share a key (global key)"
+    },
+    "1.2.0.firmware": {
+      "blocks": 1232,
+      "excluded_constants": [
+        "e9b356fc9fc49889",
+        "fe3a08f980cc3a3b"
+      ],
+      "duplicated_blocks": 33,
+      "within_same_record": 3,
+      "across_different_records": 42,
+      "distinct_record_pairs": 30,
+      "random_control_duplicated_blocks": 0,
+      "random_control_across_pairs": 0,
+      "conclusion": "records share a key (global key)"
+    },
+    "1.3.0.firmware": {
+      "blocks": 1239,
+      "excluded_constants": [
+        "e9b356fc9fc49889",
+        "fe3a08f980cc3a3b"
+      ],
+      "duplicated_blocks": 38,
+      "within_same_record": 5,
+      "across_different_records": 55,
+      "distinct_record_pairs": 37,
+      "random_control_duplicated_blocks": 0,
+      "random_control_across_pairs": 0,
+      "conclusion": "records share a key (global key)"
+    },
+    "1.4.0.firmware": {
+      "blocks": 1190,
+      "excluded_constants": [
+        "e9b356fc9fc49889",
+        "fe3a08f980cc3a3b"
+      ],
+      "duplicated_blocks": 35,
+      "within_same_record": 5,
+      "across_different_records": 50,
+      "distinct_record_pairs": 32,
+      "random_control_duplicated_blocks": 0,
+      "random_control_across_pairs": 0,
+      "conclusion": "records share a key (global key)"
+    },
+    "1.5.0.firmware": {
+      "blocks": 1197,
+      "excluded_constants": [
+        "e9b356fc9fc49889",
+        "fe3a08f980cc3a3b"
+      ],
+      "duplicated_blocks": 32,
+      "within_same_record": 5,
+      "across_different_records": 42,
+      "distinct_record_pairs": 29,
+      "random_control_duplicated_blocks": 0,
+      "random_control_across_pairs": 0,
+      "conclusion": "records share a key (global key)"
+    }
+  },
+  "record_diff_map": {
+    "1.1.0.firmware->1.2.0.firmware": {
+      "records": 176,
+      "changed_records": 150,
+      "changed_percent": 85.2273,
+      "first_changed": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        8,
+        10,
+        11,
+        13,
+        15,
+        16,
+        17
+      ],
+      "last_changed": [
+        170,
+        171,
+        172,
+        173,
+        174,
+        175
+      ],
+      "changed_ranges": [
+        [
+          0,
+          1
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          13,
+          13
+        ],
+        [
+          15,
+          18
+        ],
+        [
+          21,
+          24
+        ],
+        [
+          31,
+          31
+        ],
+        [
+          35,
+          36
+        ],
+        [
+          38,
+          41
+        ],
+        [
+          44,
+          44
+        ],
+        [
+          48,
+          48
+        ],
+        [
+          52,
+          175
+        ]
+      ]
+    },
+    "1.2.0.firmware->1.3.0.firmware": {
+      "records": 176,
+      "changed_records": 176,
+      "changed_percent": 100.0,
+      "first_changed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "last_changed": [
+        170,
+        171,
+        172,
+        173,
+        174,
+        175
+      ],
+      "changed_ranges": [
+        [
+          0,
+          175
+        ]
+      ]
+    },
+    "1.3.0.firmware->1.4.0.firmware": {
+      "records": 170,
+      "changed_records": 164,
+      "changed_percent": 96.4706,
+      "first_changed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "last_changed": [
+        164,
+        165,
+        166,
+        167,
+        168,
+        169
+      ],
+      "changed_ranges": [
+        [
+          0,
+          6
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          15,
+          18
+        ],
+        [
+          20,
+          26
+        ],
+        [
+          28,
+          28
+        ],
+        [
+          30,
+          32
+        ],
+        [
+          34,
+          169
+        ]
+      ]
+    },
+    "1.4.0.firmware->1.5.0.firmware": {
+      "records": 170,
+      "changed_records": 170,
+      "changed_percent": 100.0,
+      "first_changed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "last_changed": [
+        164,
+        165,
+        166,
+        167,
+        168,
+        169
+      ],
+      "changed_ranges": [
+        [
+          0,
+          169
+        ]
+      ]
+    }
+  },
+  "note": "Aligned agreement far above both alignment-broken controls establishes that the same key and the same (record index, sub-block) position reproduce ciphertext across versions -- an ECB-like differential map of what changed. It does not yield plaintext, the key, the cipher, or a decryption."
+}

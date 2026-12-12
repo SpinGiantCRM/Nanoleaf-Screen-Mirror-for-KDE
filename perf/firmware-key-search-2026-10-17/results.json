@@ -1,0 +1,76 @@
+{
+  "date": "2026-10-17",
+  "purpose": "Test whether the firmware container's key is a human-chosen or lazy constant, using the verified known-plaintext anchor as an exact filter. Complements the earlier image-derived finite search, which derived its candidate keys from the image bytes and therefore never covered this class.",
+  "device_operation": "none",
+  "commands_sent_to_device": 0,
+  "filter": {
+    "relation": "E_k(0^64) = e9b356fc9fc49889",
+    "provenance": "independently established in docs/FIRMWARE_KEY_SCOPE_AND_CHECKSUM.md section 3 (record 170 of 1.5.0 is a uniform record; CRC-16/MODBUS init 0xFFFF over 56 zero bytes reproduces its trailer, the only one of 4096 blind combinations to do so)",
+    "note": "The zero plaintext means the input words are (0,0) in every byte order, so one cipher call plus eight serialisation comparisons tests every layout convention."
+  },
+  "dictionary_pass": {
+    "tool": "key_search.py",
+    "keys_tested": 17765,
+    "variants_per_key": 128,
+    "anchor_tests": 2273920,
+    "hits": 0,
+    "ciphers_covered": ["TEA", "XTEA"],
+    "cycle_counts": [8, 16, 32, 64],
+    "directions": ["encrypt", "decrypt"],
+    "key_word_endianness": ["big", "little"],
+    "output_byte_orders": ["BB", "LL", "BL", "LB"],
+    "key_source_classes": [
+      "vendor and product vocabulary (nanoleaf, NL82K2, NL82K22, N7601K00-1LS4D, ch552, NLUSB-BL, GSW, Pegboard, lightstrip, pc screen mirror, 37fa, 8202, 8201, ...) with case, padding and repetition variants",
+      "two-word compounds of 43 parts with '', '_' and '-' separators and case variants, which single-word dictionaries cannot reach",
+      "the protocol's own magic numbers (fbd9f6de, 1cb53872, c773a463, 51312007, 37fa8202) repeated, zero-padded, right-aligned and as ASCII hex strings",
+      "documented vendor crypto/host literals (AES-NL-OPENAPI-KEY, AES-NL-OPENAPI-IV, nl82k2-firmware, firmware.nanoleaf.me, smartdownload)",
+      "weak constants (all-zero, all-0xff, all-0x55, all-0xaa, byte counters 0x00..0xff, ASCII digit/letter runs, TEA delta and golden-ratio constants, all 256 single-byte repeats)",
+      "every 8/16/24-byte truncation of the above and every repetition to 16 bytes"
+    ]
+  },
+  "library_pass": {
+    "tool": "key_search.py (optional, only because `cryptography` is present locally; not a committed dependency)",
+    "ciphers": ["3DES/DES with 8, 16 and 24-byte keys", "Blowfish with 16 and 24-byte keys"],
+    "keys_tested": 17765,
+    "hits": 0,
+    "note": "This closes the same key-source gap for the most likely non-TEA 64-bit-block ciphers at 8-byte blocks."
+  },
+  "structured_sweep": {
+    "tool": "key_sweep.c, exhaustive over the stated space, OpenMP on 16 threads",
+    "cipher_calls_per_key": 4,
+    "cipher_calls": ["TEA encrypt", "TEA decrypt", "XTEA encrypt", "XTEA decrypt"],
+    "cycles": 32,
+    "serialisations_per_result": 8,
+    "families": [
+      {"family": "rep", "key_shape": "k = (X, X, X, X)", "keys_swept": 4294967296, "hits": 0, "cpu_seconds": 1703.6},
+      {"family": "w0", "key_shape": "k = (X, 0, 0, 0)", "keys_swept": 4294967296, "hits": 0, "cpu_seconds": 1696.3},
+      {"family": "w1", "key_shape": "k = (0, X, 0, 0)", "keys_swept": 4294967296, "hits": 0, "cpu_seconds": 1706.3},
+      {"family": "w2", "key_shape": "k = (0, 0, X, 0)", "keys_swept": 4294967296, "hits": 0, "cpu_seconds": 1698.4},
+      {"family": "w3", "key_shape": "k = (0, 0, 0, X)", "keys_swept": 4294967296, "hits": 0, "cpu_seconds": 1704.8}
+    ],
+    "total_keys_swept": 21474836480,
+    "total_cipher_calls": 85899345920,
+    "total_hits": 0,
+    "why_these_shapes": "A loader author writing a four-word key array very commonly fills one word and leaves the rest zero, or repeats a single 32-bit constant. The rep family also covers every 1-, 2- and 4-byte ASCII pattern repeated to 16 bytes, because those are exactly the keys with all four words equal."
+  },
+  "controls": [
+    "Both tools gate on a self-test that must pass before any negative is reported.",
+    "TEA is validated against the published primary-source vector: zero key, zero plaintext, 32 cycles gives 41ea3a0a94baa940 (Lockstone, Test Vectors for TEA and XTEA, https://www.cix.co.uk/~klockstone/teavect.htm). Both the Python and the C implementation must reproduce it.",
+    "TEA and XTEA are validated by encrypt/decrypt round trips at 8, 16, 32 and 64 cycles.",
+    "XTEA has a hand-derived zero-block signature: with v0 = v1 = 0 and sum = 0 the first half-step reduces to key[0] exactly.",
+    "Positive control: a planted key is found by the same matcher used for the sweep, uniquely, and reported with its layout.",
+    "Negative control: an arbitrary anchor produces no hits over the same bounded range."
+  ],
+  "established": [
+    "No key from any tested human-chosen or lazy-constant class reproduces the anchor under TEA or XTEA at 8, 16, 32 or 64 cycles, in either direction, under any of the eight byte/word layout conventions.",
+    "No such key reproduces it under 3DES/DES or Blowfish with the same keys."
+  ],
+  "not_established": [
+    "That the cipher is not TEA or XTEA. A general 128-bit key is untested and untestable here: the exhaustive part covers 5 x 2^32 keys, which is 2^-96 of the 2^128 space. This is a test of plausible authoring habits, not a cryptanalytic result.",
+    "Anything about XXTEA. It is deliberately not implemented: no primary-source vector was located and every reconstructed round failed its own round-trip test, so claiming coverage would have produced a false negative. This is a real coverage gap, because XXTEA is the most common TEA-family choice in Chinese CH55x projects.",
+    "Anything about CAST5 or IDEA with human-chosen keys. Those two were tested only with image-derived keys in the earlier pass; the library pass here covered 3DES/DES and Blowfish instead, so their ASCII-key class remains open.",
+    "Anything about a purpose-built or nonstandard cipher, a key derived at runtime, or a key stored only in the loader.",
+    "Any change to the read-path conclusion. This narrows the key hypothesis; it does not open the firmware or provide access."
+  ],
+  "conclusion": "The key is not a guessable vendor string, product name, magic number, weak constant or single-word lazy constant. Consistent with everything else established for this container, it behaves like a deliberately chosen 128-bit value."
+}
