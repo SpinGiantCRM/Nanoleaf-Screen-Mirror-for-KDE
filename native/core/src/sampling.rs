@@ -73,11 +73,16 @@ pub struct ZoneSample {
 
 pub struct SdrSampler {
     pub(crate) linear_codes: [f32; 256],
+    // Reduced-form tables. Each holds the same value the loop used to compute
+    // per bin, as float64, so the summation stays bit-identical.
+    linear_codes_f64: [f64; 256],
+    codes_f64: [f64; 256],
+    squares_f64: [f64; 256],
 }
 
 impl Default for SdrSampler {
     fn default() -> Self {
-        let linear_codes = std::array::from_fn(|code| {
+        let linear_codes: [f32; 256] = std::array::from_fn(|code| {
             let encoded = code as f64 / 255.0;
             let linear = if encoded <= 0.04045 {
                 encoded / 12.92
@@ -86,7 +91,14 @@ impl Default for SdrSampler {
             };
             linear as f32
         });
-        Self { linear_codes }
+        Self {
+            linear_codes,
+            linear_codes_f64: std::array::from_fn(|code| f64::from(linear_codes[code])),
+            codes_f64: std::array::from_fn(|code| code as f64),
+            // Every operand below is an exact integer well inside 2^53, so
+            // (count * code) * code and count * (code * code) are equal.
+            squares_f64: std::array::from_fn(|code| (code * code) as f64),
+        }
     }
 }
 
@@ -245,6 +257,9 @@ impl SdrSampler {
         Ok(self.reduce_histograms(counts, n))
     }
 
+    /// One sequential pass per channel, which keeps the three dot products
+    /// vectorisable. The precomputed tables hold exactly the values the loop
+    /// used to derive per bin, so every sum is bit-identical to the reference.
     fn reduce_histograms(&self, counts: &[[u64; 256]; 3], pixel_count: u64) -> ZoneSample {
         if pixel_count == 0 {
             return ZoneSample::default();
@@ -258,12 +273,11 @@ impl SdrSampler {
             let mut linear_sum = 0.0;
             let mut encoded_sum = 0.0;
             let mut encoded_square_sum = 0.0;
-            for (code, count) in histogram.iter().enumerate() {
-                let count = *count as f64;
-                let encoded = code as f64;
-                linear_sum += count * f64::from(self.linear_codes[code]);
-                encoded_sum += count * encoded;
-                encoded_square_sum += count * encoded * encoded;
+            for code in 0..256 {
+                let count = histogram[code] as f64;
+                linear_sum += count * self.linear_codes_f64[code];
+                encoded_sum += count * self.codes_f64[code];
+                encoded_square_sum += count * self.squares_f64[code];
             }
             sample.linear_rgb[channel] = (linear_sum / n) as f32;
             sample.srgb[channel] = encode_srgb(sample.linear_rgb[channel]);
@@ -282,4 +296,164 @@ fn encode_srgb(linear: f32) -> u8 {
         1.055 * linear.powf(1.0 / 2.4) - 0.055
     };
     (encoded * 255.0).round_ties_even().clamp(0.0, 255.0) as u8
+}
+
+#[cfg(test)]
+mod reduction_tests {
+    use super::*;
+
+    /// The previous implementation, kept verbatim as the exactness oracle.
+    pub(super) fn reference(
+        sampler: &SdrSampler,
+        counts: &[[u64; 256]; 3],
+        pixel_count: u64,
+    ) -> ZoneSample {
+        if pixel_count == 0 {
+            return ZoneSample::default();
+        }
+        let n = pixel_count as f64;
+        let mut sample = ZoneSample {
+            pixel_count,
+            ..ZoneSample::default()
+        };
+        for (channel, histogram) in counts.iter().enumerate() {
+            let mut linear_sum = 0.0;
+            let mut encoded_sum = 0.0;
+            let mut encoded_square_sum = 0.0;
+            for (code, count) in histogram.iter().enumerate() {
+                let count = *count as f64;
+                let encoded = code as f64;
+                linear_sum += count * f64::from(sampler.linear_codes[code]);
+                encoded_sum += count * encoded;
+                encoded_square_sum += count * encoded * encoded;
+            }
+            sample.linear_rgb[channel] = (linear_sum / n) as f32;
+            sample.srgb[channel] = encode_srgb(sample.linear_rgb[channel]);
+            sample.encoded_variance +=
+                (encoded_square_sum / n - (encoded_sum / n).powi(2)).max(0.0) / 3.0;
+        }
+        sample
+    }
+
+    #[test]
+    fn single_pass_reduction_is_bit_identical_to_the_channel_major_reference() {
+        let sampler = SdrSampler::default();
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = |bound: u64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) % bound
+        };
+        // Dense, sparse, single-code, and every-zero histograms.
+        let mut cases = Vec::new();
+        let mut dense = [[0_u64; 256]; 3];
+        for channel in &mut dense {
+            channel.fill(200);
+        }
+        cases.push(dense);
+        let mut sparse = [[0_u64; 256]; 3];
+        for channel in &mut sparse {
+            channel[40] = 5000;
+            channel[41] = 3000;
+        }
+        cases.push(sparse);
+        let mut single = [[0_u64; 256]; 3];
+        for channel in &mut single {
+            channel[255] = 7;
+        }
+        cases.push(single);
+        cases.push([[0_u64; 256]; 3]);
+        for _ in 0..64 {
+            let mut channel = [0_u64; 256];
+            for _ in 0..24 {
+                channel[next(256) as usize] += next(4000);
+            }
+            // All three channels must hold the same total to be valid.
+            let mut counts = [channel; 3];
+            counts[2][0] = channel[1];
+            counts[2][1] = channel[0];
+            cases.push(counts);
+        }
+        for counts in cases {
+            let total = counts[0].iter().sum::<u64>();
+            let expected = reference(&sampler, &counts, total);
+            let actual = sampler.sample_histograms(&counts).unwrap();
+            assert_eq!(actual.srgb, expected.srgb);
+            assert_eq!(actual.linear_rgb, expected.linear_rgb);
+            assert_eq!(actual.encoded_variance, expected.encoded_variance);
+            assert_eq!(actual.pixel_count, expected.pixel_count);
+        }
+    }
+}
+
+#[cfg(test)]
+mod benchmarks {
+    use super::reduction_tests::reference;
+    use super::*;
+    use std::time::Instant;
+
+    /// Operator benchmark: the old channel-major loop and the table loop run
+    /// side by side on the same black-boxed input, so neither can be hoisted.
+    #[test]
+    #[ignore = "operator benchmark, not a CI timing gate"]
+    fn histogram_reduction_benchmark() {
+        let sampler = SdrSampler::default();
+        let mut dense = [[0_u64; 256]; 3];
+        for channel in &mut dense {
+            channel.fill(200);
+        }
+        let mut sparse = [[0_u64; 256]; 3];
+        for channel in &mut sparse {
+            channel[40] = 5000;
+            channel[41] = 3000;
+        }
+        for (label, counts) in [("dense", dense), ("sparse", sparse)] {
+            let total = counts[0].iter().sum::<u64>();
+            let rounds = 4_000_u32;
+            for (kind, old) in [("reference", true), ("tables", false)] {
+                let start = Instant::now();
+                let mut sum = 0_u64;
+                for _ in 0..rounds {
+                    for _zone in 0..48 {
+                        let counts = std::hint::black_box(&counts);
+                        let sample = if old {
+                            reference(&sampler, counts, total)
+                        } else {
+                            sampler.reduce_histograms(counts, total)
+                        };
+                        sum += u64::from(sample.srgb[0]);
+                    }
+                }
+                let ns = start.elapsed().as_nanos() as f64 / f64::from(rounds) / 48.0;
+                println!(
+                    "{label} {kind}: {ns:.1} ns/zone, {:.1} us/frame (48 zones), sum {sum}",
+                    ns * 48.0 / 1000.0
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod constructor_benchmark {
+    use super::*;
+    use std::time::Instant;
+    #[test]
+    #[ignore = "operator benchmark, not a CI timing gate"]
+    fn sampler_table_construction_cost() {
+        let rounds = 20_000_u32;
+        let start = Instant::now();
+        let mut checksum = 0_u64;
+        for _ in 0..rounds {
+            checksum += std::hint::black_box(SdrSampler::default())
+                .linear_codes
+                .len() as u64;
+        }
+        let ns = start.elapsed().as_nanos() as f64 / f64::from(rounds);
+        println!(
+            "SdrSampler::default(): {ns:.1} ns each ({:.2} us), checksum {checksum}",
+            ns / 1000.0
+        );
+    }
 }

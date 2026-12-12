@@ -84,8 +84,51 @@ at 240. This setting is a freshness control, not a cost control.
 
 `reduce_histograms` is the exact float64 linear-light reduction of the GPU
 histograms; `regions_rgb` is the letterbox detector's edge readback. Both are part
-of the verified colour and geometry contract, and neither can be shortened without
-changing a result. That is why no further CPU cut was taken.
+of the verified colour and geometry contract, so any cut has to produce the same
+bits.
+
+A later 15 s profile at 3000 Hz put the self-time list at: `reduce_histograms`
+10.9%, `regions_rgb` 7.7%, `TextureSampler::sample` 6.6%, `plan` closures 4.4%,
+`malloc` 1.6%, `memchr` 1.4%, `write_all` 1.4%, `powf` + `pow` 2.1%. Shares are
+of a slightly different total than the table above.
+
+## Cost pass taken after this audit
+
+Same output, same colour bytes; only the reduction loop and the readback
+allocation changed.
+
+| Change | Before | After | Saving |
+| --- | ---: | ---: | ---: |
+| `reduce_histograms`, dense 48-zone frame (ns/zone) | 1154 | 747 | 35.3% |
+| `reduce_histograms`, sparse frame (ns/zone) | 1160 | 721 | 37.9% |
+| `SdrSampler::default()` per frame | 3.21 µs | 0, built once | 3.21 µs |
+| region readback buffer per frame | 36 KiB `create_buffer` | pooled | allocation removed |
+
+The reduction now runs per channel over precomputed float64 tables
+(`linear_codes_f64`, `codes_f64`, `squares_f64`) instead of indexing the three
+tables inside one bin loop. A bin-outer loop over `u16` channels was tried first
+and rejected: it de-vectorised to 947 ns per zone against the 202 ns per zone
+scalar reference.
+
+Live A/B on this machine, same tree, only `sampling.rs` and `texture.rs` reverted
+for the before build, three 20 s windows each, portal/Vulkan backend, manual 48
+zones, target 240:
+
+| | helper CPU | helper CPU per prepared frame | tray app CPU |
+| --- | ---: | ---: | ---: |
+| before | 5.20 / 5.30 / 5.25% | 378 / 371 / 368 µs | 0.90 / 1.00 / 0.95% |
+| after | 4.55 / 4.55 / 4.55% | 356 / 352 / 359 µs | 0.85 / 0.85 / 0.90% |
+
+Helper CPU fell **13%**, 0.70 points of one core, and the CPU per prepared frame
+fell **4.3%**. The per-frame column is the fair one: the two runs did not see the
+same rate (127-143 prepared per second, written to USB at about 48 per second),
+because the helper produces on compositor damage rather than on a timer.
+
+Colour is unchanged by construction: `reduction_tests` compares the table version
+against the original expression on deterministic pseudo-random histograms and
+requires identical `u8` zone colours, and both benchmark inputs give identical
+checksums. The GPU histograms, the sRGB encode, the tone map and the calibration
+are untouched.
 
 The tray app (0.85% of one core) profiles as 31% `__vdso_clock_gettime`, 31%
 `encode_zone_frame` and 8% `Predictor::observe`. At this size the absolute saving

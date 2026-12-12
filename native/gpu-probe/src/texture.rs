@@ -2,10 +2,8 @@
 use crate::ReadbackReset;
 use anyhow::{ensure, Context, Result};
 use nanoleaf_core::sampling::{SdrSampler, ZoneRect, ZoneSample};
-use std::{
-    sync::mpsc,
-    time::{Duration, Instant},
-};
+use std::sync::{mpsc, Mutex};
+use std::time::{Duration, Instant};
 use wgpu::util::DeviceExt;
 pub struct TextureSampler {
     device: wgpu::Device,
@@ -25,6 +23,8 @@ pub struct TextureSampler {
     width: u32,
     height: u32,
     pixels: Vec<u64>,
+    sampler: SdrSampler,
+    region_pool: Mutex<Option<wgpu::Buffer>>,
 }
 impl TextureSampler {
     pub fn new(
@@ -172,6 +172,10 @@ impl TextureSampler {
             width,
             height,
             pixels,
+            // The 256-entry linear-light table costs a powf per entry; build it
+            // once instead of once per captured frame.
+            sampler: SdrSampler::default(),
+            region_pool: Mutex::new(None),
         })
     }
     pub fn device(&self) -> &wgpu::Device {
@@ -390,7 +394,7 @@ impl TextureSampler {
         rx.recv_timeout(Duration::from_secs(2))??;
         let mapped = self.readback.slice(..).get_mapped_range()?;
         let mut result = Vec::new();
-        let sampler = SdrSampler::default();
+        let sampler = &self.sampler;
         ensure!(
             mapped.len() == self.pixels.len() * 3072,
             "Incomplete texture readback"
@@ -464,12 +468,7 @@ impl TextureSampler {
         if regions.is_empty() {
             return Ok(vec![]);
         }
-        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Exact region batch readback"),
-            size,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let readback = self.region_readback(size)?;
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for region in &regions {
             let [x, y, width, height] = region.rect;
@@ -497,16 +496,18 @@ impl TextureSampler {
         }
         let index = self.queue.submit([encoder.finish()]);
         let (tx, rx) = mpsc::sync_channel(1);
-        readback.slice(..).map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
+        readback
+            .slice(..size)
+            .map_async(wgpu::MapMode::Read, move |r| {
+                let _ = tx.send(r);
+            });
         let reset = ReadbackReset(&readback);
         self.device.poll(wgpu::PollType::Wait {
             submission_index: Some(index),
             timeout: Some(Duration::from_secs(2)),
         })?;
         rx.recv_timeout(Duration::from_secs(2))??;
-        let data = readback.slice(..).get_mapped_range()?;
+        let data = readback.slice(..size).get_mapped_range()?;
         let mut result = Vec::with_capacity(regions.len());
         for region in regions {
             let [_, _, width, height] = region.rect;
@@ -530,6 +531,31 @@ impl TextureSampler {
         drop(data);
         drop(reset);
         Ok(result)
+    }
+}
+
+impl TextureSampler {
+    /// One pooled readback buffer for the small analysis batches. A full-frame
+    /// diagnostic readback is allocated per call so it cannot pin tens of MiB.
+    fn region_readback(&self, size: u64) -> Result<wgpu::Buffer> {
+        const POOL_LIMIT: u64 = 1024 * 1024;
+        let descriptor = |size: u64| wgpu::BufferDescriptor {
+            label: Some("Exact region batch readback"),
+            size,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        };
+        if size > POOL_LIMIT {
+            return Ok(self.device.create_buffer(&descriptor(size)));
+        }
+        let mut slot = self
+            .region_pool
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Region readback pool poisoned"))?;
+        if slot.as_ref().is_none_or(|buffer| buffer.size() < size) {
+            *slot = Some(self.device.create_buffer(&descriptor(size.max(4096))));
+        }
+        slot.clone().context("Region readback pool empty")
     }
 }
 
