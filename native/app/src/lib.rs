@@ -6,7 +6,6 @@ pub mod device;
 pub mod diagnostics;
 pub mod geometry;
 mod highlight;
-pub mod hyprland;
 pub mod launcher;
 pub mod notifications;
 pub mod onboarding;

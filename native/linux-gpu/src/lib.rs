@@ -617,6 +617,28 @@ impl DmaSampler {
         diagnostic: bool,
         plan: impl FnOnce(&mut RegionReader<'_>) -> Result<(Vec<nanoleaf_core::sampling::ZoneRect>, T)>,
     ) -> Result<(SampledFrame, T)> {
+        self.plan_source(Source::PipeWire(buffer, format), diagnostic, plan)
+    }
+    /// [`Self::plan_sample`] for a frame from another capture source.
+    pub fn plan_sample_frame<T>(
+        &mut self,
+        frame: DmaFrame<'_>,
+        diagnostic: bool,
+        plan: impl FnOnce(&mut RegionReader<'_>) -> Result<(Vec<nanoleaf_core::sampling::ZoneRect>, T)>,
+    ) -> Result<(SampledFrame, T)> {
+        self.plan_source(Source::Frame(frame), diagnostic, plan)
+    }
+    /// Drop cached imports, so buffers the producer has replaced (format
+    /// change, stream switch) are not kept alive by this process.
+    pub fn forget_imports(&mut self) {
+        self.cache.frames.clear();
+    }
+    fn plan_source<T>(
+        &mut self,
+        source: Source<'_, '_>,
+        diagnostic: bool,
+        plan: impl FnOnce(&mut RegionReader<'_>) -> Result<(Vec<nanoleaf_core::sampling::ZoneRect>, T)>,
+    ) -> Result<(SampledFrame, T)> {
         let device = self.sampler.device().clone();
         let queue = self.sampler.queue().clone();
         let sampler = &mut self.sampler;
@@ -627,8 +649,7 @@ impl DmaSampler {
             &mut stages,
             &device,
             &queue,
-            buffer,
-            format,
+            source,
             |texture| {
                 let analysis_started = Instant::now();
                 let (zones, context, bytes, summary_bytes, transfers, full) = {
@@ -682,6 +703,13 @@ impl DmaSampler {
         format: spa::param::video::VideoInfoRaw,
         diagnostic: bool,
     ) -> Result<SampledFrame> {
+        self.sample_source(Source::PipeWire(buffer, format), diagnostic)
+    }
+    /// [`Self::sample`] for a frame from another capture source.
+    pub fn sample_frame(&mut self, frame: DmaFrame<'_>, diagnostic: bool) -> Result<SampledFrame> {
+        self.sample_source(Source::Frame(frame), diagnostic)
+    }
+    fn sample_source(&mut self, source: Source<'_, '_>, diagnostic: bool) -> Result<SampledFrame> {
         let sampler = &self.sampler;
         let started = Instant::now();
         let mut stages = serde_json::Value::Null;
@@ -690,8 +718,7 @@ impl DmaSampler {
             &mut stages,
             sampler.device(),
             sampler.queue(),
-            buffer,
-            format,
+            source,
             |texture| {
                 let diagnostic_rgb = if diagnostic {
                     Some(sampler.diagnostic_rgb(texture)?)
@@ -715,8 +742,63 @@ impl DmaSampler {
         Ok(result)
     }
 }
+/// One packed 8-bit DMA-BUF image plane, from a PipeWire buffer or a capture
+/// library's frame. Borrowed only for one sampling call: the producer gets the
+/// buffer back after that call returns, never earlier.
+pub struct DmaFrame<'a> {
+    pub fd: BorrowedFd<'a>,
+    pub width: u32,
+    pub height: u32,
+    /// `Bgra8Unorm` or `Rgba8Unorm` (encoded bytes, never an sRGB view).
+    pub format: wgpu::TextureFormat,
+    pub modifier: u64,
+    pub stride: u64,
+    pub offset: u64,
+    /// The producer's work on this buffer is known to be complete (its
+    /// implicit fence or explicit acquire point was already waited for).
+    /// Otherwise the implicit fence is waited for here.
+    pub producer_ready: bool,
+}
+enum Source<'s, 'b> {
+    PipeWire(&'s mut Buffer<'b>, spa::param::video::VideoInfoRaw),
+    Frame(DmaFrame<'s>),
+}
 // Private: only the synchronous sampler above receives this borrowed texture.
 fn with_texture<T>(
+    cache: &mut ImportCache,
+    stages: &mut serde_json::Value,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    source: Source<'_, '_>,
+    run: impl FnOnce(&wgpu::Texture) -> Result<T>,
+) -> Result<T> {
+    match source {
+        Source::PipeWire(buffer, format) => {
+            with_buffer(cache, stages, device, queue, buffer, format, run)
+        }
+        Source::Frame(frame) => {
+            let mode = if frame.producer_ready {
+                "producer-ready"
+            } else {
+                "implicit-sync-file"
+            };
+            let result = with_frame(
+                &mut cache.frames,
+                cache.batch_waits,
+                stages,
+                device,
+                queue,
+                frame,
+                run,
+            );
+            if let Some(stage) = stages.as_object_mut() {
+                stage.insert("sync_mode".into(), serde_json::json!(mode));
+            }
+            result
+        }
+    }
+}
+fn with_buffer<T>(
     cache: &mut ImportCache,
     stages: &mut serde_json::Value,
     device: &wgpu::Device,
@@ -728,10 +810,6 @@ fn with_texture<T>(
     let started = Instant::now();
     let width = format.size().width;
     let height = format.size().height;
-    ensure!(
-        width > 0 && height > 0 && width <= 16384 && height <= 16384,
-        "DMA-BUF dimensions invalid"
-    );
     ensure!(
         format
             .flags()
@@ -779,34 +857,108 @@ fn with_texture<T>(
         "Invalid DMA-BUF layout/chunk"
     );
     // SAFETY: Data's FD is owned by the dequeued Buffer, alive until this call ends.
-    let borrowed = unsafe { BorrowedFd::borrow_raw(data.fd()) };
-    if lease.is_none() {
+    let fd = unsafe { BorrowedFd::borrow_raw(data.fd()) };
+    let frame = DmaFrame {
+        fd,
+        width,
+        height,
+        format: texture_format,
+        modifier: format.modifier(),
+        stride: data.chunk().stride() as u64,
+        offset: u64::from(data.as_raw().mapoffset)
+            .checked_add(u64::from(data.chunk().offset()))
+            .context("DMA-BUF offset overflow")?,
+        producer_ready: lease.is_some(),
+    };
+    let lease_ms = started.elapsed().as_secs_f64() * 1000.0;
+    let result = with_frame(
+        &mut cache.frames,
+        cache.batch_waits,
+        stages,
+        device,
+        queue,
+        frame,
+        run,
+    );
+    let release_started = Instant::now();
+    if let Some(lease) = lease {
+        lease.release()?;
+    }
+    let lease_release_ms = release_started.elapsed().as_secs_f64() * 1000.0;
+    if let Some(stage) = stages.as_object_mut() {
+        stage.insert(
+            "sync_mode".into(),
+            serde_json::json!(if explicit {
+                "drm-syncobj-timeline"
+            } else {
+                "implicit-sync-file"
+            }),
+        );
+        for (key, extra) in [
+            ("producer_fence_ms", lease_ms),
+            ("release_ms", lease_release_ms),
+        ] {
+            let total = stage.get(key).and_then(|v| v.as_f64()).unwrap_or_default() + extra;
+            stage.insert(key.into(), serde_json::json!(total));
+        }
+    }
+    result
+}
+fn with_frame<T>(
+    frames: &mut HashMap<FrameKey, CachedFrame>,
+    batch_waits: bool,
+    stages: &mut serde_json::Value,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    frame: DmaFrame<'_>,
+    run: impl FnOnce(&wgpu::Texture) -> Result<T>,
+) -> Result<T> {
+    let started = Instant::now();
+    let DmaFrame {
+        fd: borrowed,
+        width,
+        height,
+        format: texture_format,
+        modifier,
+        stride,
+        offset,
+        producer_ready,
+    } = frame;
+    ensure!(
+        width > 0 && height > 0 && width <= 16384 && height <= 16384,
+        "DMA-BUF dimensions invalid"
+    );
+    ensure!(
+        matches!(
+            texture_format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
+        ),
+        "Unsupported DMA-BUF packing"
+    );
+    ensure!(stride > 0, "Invalid DMA-BUF layout/chunk");
+    if !producer_ready {
         wait_producer(borrowed)?;
     }
     let fence_ms = started.elapsed().as_secs_f64() * 1000.0;
     let file = std::fs::File::from(borrowed.try_clone_to_owned()?);
     let metadata = file.metadata()?;
-    let stride = data.chunk().stride() as u64;
-    let offset = u64::from(data.as_raw().mapoffset)
-        .checked_add(u64::from(data.chunk().offset()))
-        .context("DMA-BUF offset overflow")?;
     let key = FrameKey {
         inode: metadata.ino(),
         dev: metadata.dev(),
         width,
         height,
-        packing: format.format().as_raw(),
-        modifier: format.modifier(),
+        packing: vk_format(texture_format)?.as_raw() as u32,
+        modifier,
         stride,
         offset,
     };
-    let cached = cache.frames.contains_key(&key);
+    let cached = frames.contains_key(&key);
     let import_started = Instant::now();
     if !cached {
         // A held Vulkan allocation keeps the DMA-BUF inode alive, so numeric FD
         // reuse cannot alias a stale cached image. Bound to four compositor buffers.
-        if cache.frames.len() >= 4 {
-            cache.frames.clear();
+        if frames.len() >= 4 {
+            frames.clear();
         }
         let duplicate: OwnedFd = file.into();
 
@@ -840,9 +992,8 @@ fn with_texture<T>(
         let hal = unsafe { device.as_hal::<wgpu::hal::api::Vulkan>() }.context("Not Vulkan")?;
         // SAFETY: HAL consumes only our duplicate; dimensions/format/modifier/plane
         // stride and offset are taken from this dequeued negotiated frame.
-        let imported = unsafe {
-            hal.texture_from_dmabuf_fd(duplicate, &hal_desc, format.modifier(), stride, offset)
-        }?;
+        let imported =
+            unsafe { hal.texture_from_dmabuf_fd(duplicate, &hal_desc, modifier, stride, offset) }?;
         let raw_device = hal.raw_device().clone();
         let family = hal.queue_family_index();
         // SAFETY: We only reference the live image; HAL retains ownership until wrapping.
@@ -855,7 +1006,7 @@ fn with_texture<T>(
             family,
             image,
             Transfer::InitialAcquire,
-            cache.batch_waits,
+            batch_waits,
         ) {
             // SAFETY: Transfer never submitted work successfully, or waited for completion.
             let hal = unsafe { device.as_hal::<wgpu::hal::api::Vulkan>() }
@@ -873,7 +1024,7 @@ fn with_texture<T>(
                 wgpu::TextureUses::RESOURCE,
             )
         };
-        cache.frames.insert(
+        frames.insert(
             key,
             CachedFrame {
                 texture,
@@ -884,8 +1035,7 @@ fn with_texture<T>(
         );
     }
     let import_ms = import_started.elapsed().as_secs_f64() * 1000.0;
-    let frame = cache
-        .frames
+    let frame = frames
         .get(&key)
         .context("Missing imported frame cache entry")?;
     let acquire_started = Instant::now();
@@ -897,7 +1047,7 @@ fn with_texture<T>(
             frame.family,
             frame.image,
             Transfer::CachedAcquire,
-            cache.batch_waits,
+            batch_waits,
         )?;
     }
     let acquire_ms = acquire_started.elapsed().as_secs_f64() * 1000.0;
@@ -905,7 +1055,7 @@ fn with_texture<T>(
     // The release submission's fence covers all earlier work on this queue.
     // Keep the old explicit completion check on errors and in the default path.
     // No PipeWire buffer can return before the release barrier's completed wait.
-    if (!cache.batch_waits || result.is_err())
+    if (!batch_waits || result.is_err())
         && device
             .poll(wgpu::PollType::Wait {
                 submission_index: None,
@@ -926,18 +1076,15 @@ fn with_texture<T>(
         frame.family,
         frame.image,
         Transfer::Release,
-        cache.batch_waits,
+        batch_waits,
     )
     .is_err()
     {
         eprintln!("Could not release foreign GPU ownership; terminating capture probe");
         std::process::exit(2);
     }
-    if let Some(lease) = lease {
-        lease.release()?;
-    }
     let release_ms = release_started.elapsed().as_secs_f64() * 1000.0;
-    *stages = serde_json::json!({"sync_mode":if explicit {"drm-syncobj-timeline"} else {"implicit-sync-file"},"producer_fence_ms":fence_ms,"import_or_cache_ms":import_ms,"cache_hit":cached,"acquire_ms":acquire_ms,"release_ms":release_ms});
+    *stages = serde_json::json!({"producer_fence_ms":fence_ms,"import_or_cache_ms":import_ms,"cache_hit":cached,"acquire_ms":acquire_ms,"release_ms":release_ms});
     result
 }
 

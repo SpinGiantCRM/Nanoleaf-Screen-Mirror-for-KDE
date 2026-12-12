@@ -7,9 +7,11 @@ use nanoleaf_native::{
     geometry,
     pipeline::{self, Pipeline},
 };
-use pipewire::spa;
+use pellicle_capture::{outputs, portal, quirks, stream, tokens::TokenStore};
 use std::{
+    cell::Cell,
     io::{BufRead, Read, Write},
+    rc::Rc,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
@@ -25,6 +27,8 @@ pub struct Application {
     cached: Option<CachedSource>,
     last_output: Option<Instant>,
     temporal_clock: TemporalClock,
+    /// How frames reach this worker (pellicle's own or shared stream).
+    route: &'static str,
 }
 #[derive(Default)]
 struct TemporalClock {
@@ -87,6 +91,7 @@ impl Application {
             cached: None,
             last_output: None,
             temporal_clock: TemporalClock::default(),
+            route: "",
         })
     }
     pub fn parity(&self) -> bool {
@@ -180,7 +185,7 @@ impl Application {
         height: usize,
         sampled: nanoleaf_linux_gpu::SampledFrame,
         bounds: Option<pipeline::ContentBounds>,
-        header: Option<&spa::buffer::meta::MetaHeader>,
+        pts: Option<i64>,
         started: Instant,
     ) -> Result<()> {
         let t = &sampled.timings;
@@ -209,7 +214,7 @@ impl Application {
                 pixels,
             }),
             bounds,
-            pts: header.map(|h| h.pts()),
+            pts,
         };
         let capture_ms = started.elapsed().as_secs_f64() * 1000.0;
         let mut record = self.process_source(&source, false, started, capture_ms)?;
@@ -342,15 +347,15 @@ impl Application {
             } else {
                 "implicit sync"
             },
-            if std::env::var_os("NANOLEAF_PRECISE_CACHE_TIMING").is_some() {
-                " / precise cache timer"
-            } else {
-                ""
-            },
             if std::env::var_os("NANOLEAF_BATCH_GPU_WAITS").is_some() {
                 " / batched waits"
             } else {
                 ""
+            },
+            if self.route.is_empty() {
+                String::new()
+            } else {
+                format!(" / {}", self.route)
             }
         );
         Ok(
@@ -371,17 +376,207 @@ fn emit(record: &serde_json::Value) -> Result<()> {
     Ok(())
 }
 
+/// Latest-on-request pacing at the configured FPS.
+struct Pace {
+    /// One output period.
+    period: Duration,
+    /// When the last processed frame arrived.
+    last_frame: Option<Instant>,
+    /// A pull is out and its frame has not arrived yet.
+    pulled: bool,
+}
+impl Pace {
+    fn new(fps: u32) -> Self {
+        Self {
+            period: Duration::from_secs_f64(1.0 / f64::from(fps.max(1))),
+            last_frame: None,
+            pulled: false,
+        }
+    }
+    /// Frames closer together than ~one period are not used: the strip is
+    /// driven at the configured FPS, the compositor may deliver faster.
+    fn due(&self, arrived: Instant) -> bool {
+        self.last_frame
+            .is_none_or(|t| arrived.saturating_duration_since(t) >= self.period.mul_f64(0.9))
+    }
+    /// Ask for the next frame half a period after the last one, so the pull
+    /// is out before a compositor that honours the FPS delivers it.
+    fn wants_pull(&self, now: Instant) -> bool {
+        !self.pulled
+            && self
+                .last_frame
+                .is_none_or(|t| now.saturating_duration_since(t) >= self.period / 2)
+    }
+}
+
+/// The capture worker's frame consumer: imports each DMA-BUF frame with Vulkan,
+/// samples it and emits the prepared colours. The same sink serves pellicle's
+/// shared (broker) and own streams.
+struct Mirror {
+    app: Application,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    sampler: Option<nanoleaf_linux_gpu::DmaSampler>,
+    layout: Option<(u32, u32)>,
+    pace: Pace,
+    route: Rc<Cell<&'static str>>,
+    /// The first error; capture stops instead of falling back to another route.
+    error: Option<anyhow::Error>,
+}
+impl Mirror {
+    fn reset(&mut self, imports: bool) {
+        self.app.invalidate();
+        self.pace.pulled = false;
+        if imports {
+            if let Some(sampler) = &mut self.sampler {
+                sampler.forget_imports();
+            }
+        }
+    }
+    fn process(&mut self, f: &stream::Frame<'_>) -> Result<()> {
+        let started = f.arrived;
+        let info = f.info;
+        ensure!(
+            info.srgb_or_unspecified(),
+            "Stream metadata contradicts the verified sRGB contract"
+        );
+        ensure!(
+            f.crop.is_none(),
+            "Cropped video requires explicit zone remapping"
+        );
+        ensure!(
+            !info.premultiplied,
+            "Premultiplied DMA-BUF requires verified alpha conversion"
+        );
+        let modifier = info
+            .modifier
+            .context("DMA-BUF modifier was not negotiated")?;
+        let format = match info.format {
+            stream::PixelFormat::Bgra => wgpu::TextureFormat::Bgra8Unorm,
+            stream::PixelFormat::Rgba => wgpu::TextureFormat::Rgba8Unorm,
+            _ => anyhow::bail!("Unsupported DMA-BUF packing"),
+        };
+        ensure!(
+            f.planes.len() == 1 && f.planes[0].stride > 0,
+            "Expected one DMA-BUF image plane"
+        );
+        let plane = f.planes[0];
+        let (width, height) = (info.width, info.height);
+        let (w, h) = (width as usize, height as usize);
+        if self.layout != Some((width, height)) {
+            let zones = self.app.zones(w, h)?;
+            self.sampler = Some(nanoleaf_linux_gpu::DmaSampler::new(
+                self.device.clone(),
+                self.queue.clone(),
+                width,
+                height,
+                &zones,
+            )?);
+            self.layout = Some((width, height));
+        }
+        let frame = nanoleaf_linux_gpu::DmaFrame {
+            fd: plane.fd,
+            width,
+            height,
+            format,
+            modifier,
+            stride: plane.stride as u64,
+            offset: u64::from(plane.offset),
+            // Shared frames come unsynchronised: the importer waits for the
+            // producer's implicit fence itself.
+            producer_ready: f.sync != stream::SyncKind::None,
+        };
+        let sampler = self.sampler.as_mut().context("No GPU texture sampler")?;
+        let app = &self.app;
+        let (mut sampled, bounds) = if app.needs_pixels(w, h) {
+            (sampler.sample_frame(frame, true)?, None)
+        } else {
+            sampler.plan_sample_frame(frame, app.parity(), |reader| app.plan(w, h, reader))?
+        };
+        // Include the producer wait pellicle did before handing the frame over.
+        if let Some(fence) = sampled.timings["interop"]["producer_fence_ms"].as_f64() {
+            sampled.timings["interop"]["producer_fence_ms"] =
+                serde_json::json!(fence + f.sync_wait.as_secs_f64() * 1000.0);
+        }
+        self.app.route = self.route.get();
+        self.app.frame(w, h, sampled, bounds, f.pts_ns, started)
+    }
+    /// Runs after every loop wake-up: static-screen repeats and pulls.
+    fn keep_going(&mut self, control: &mut pellicle_broker::Control) -> bool {
+        if self.app.cancelled() || self.error.is_some() {
+            return false;
+        }
+        let now = Instant::now();
+        if let Err(error) = self.app.repeat_if_due(now) {
+            self.error = Some(error);
+            return false;
+        }
+        if self.pace.wants_pull(now) {
+            control.pull();
+            self.pace.pulled = true;
+        }
+        true
+    }
+}
+impl stream::Sink for Mirror {
+    fn format(&mut self, _info: Option<&stream::FormatInfo>) {
+        self.reset(true);
+    }
+    fn wants(&mut self, arrived: Instant) -> bool {
+        self.error.is_none() && self.pace.due(arrived)
+    }
+    fn frame(&mut self, f: &stream::Frame<'_>) -> Result<()> {
+        self.pace.pulled = false;
+        if self.error.is_some() || !self.pace.due(f.arrived) {
+            return Ok(());
+        }
+        self.pace.last_frame = Some(f.arrived);
+        // Errors are kept, not returned: a returned error on the shared
+        // route would only switch to the own stream and carry on.
+        if let Err(error) = self.process(f) {
+            self.error = Some(error);
+        }
+        Ok(())
+    }
+    fn invalidate(&mut self, why: stream::Invalidate) {
+        self.reset(matches!(
+            why,
+            stream::Invalidate::Format | stream::Invalidate::Paused
+        ));
+    }
+}
+
+/// Portal restore tokens, in the directory and under the per-compositor
+/// names the worker has always used, so existing grants keep working.
+const TOKEN_DIR: &str = "nanoleaf-native-stream-probe";
+
+/// Nanoleaf's token file names, kept from before pellicle so existing
+/// grants stay valid: `portal-token` for KWin and desktops the quirk table
+/// doesn't know, `portal-token-<compositor>` otherwise.
+pub(crate) fn token_name(key: &str) -> String {
+    match key {
+        "" | "kwin" | "default" => "portal-token".to_owned(),
+        other => format!("portal-token-{other}"),
+    }
+}
+
+/// The token store in `$XDG_CONFIG_HOME/<TOKEN_DIR>` (or `~/.config/...`).
+fn token_store() -> Result<TokenStore> {
+    let root = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|d| !d.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+        .context("No config directory")?;
+    Ok(TokenStore::named(root.join(TOKEN_DIR), token_name))
+}
+
 pub fn run() -> Result<()> {
     // The untagged RGB8 contract is pinned per researched compositor family.
     // Other compositors or raw HDR require explicit metadata validation first.
-    let connection = zbus::blocking::connection::Builder::session()?
-        .method_timeout(std::time::Duration::from_secs(2))
-        .build()?;
-    let compositor = super::compositor::detect(&connection)?;
-    crate::permission::set_compositor(compositor);
+    let (compositor, quirks) = super::compositor::detect()?;
     let explicit_sync = std::env::var_os("NANOLEAF_EXPLICIT_SYNC").is_some();
     ensure!(
-        !explicit_sync || compositor.supports_explicit_sync(),
+        !explicit_sync || quirks.explicit_sync,
         "Explicit sync is not offered by the {compositor:?} screen-cast portal; unset NANOLEAF_EXPLICIT_SYNC"
     );
     let mut initial = String::new();
@@ -395,44 +590,102 @@ pub fn run() -> Result<()> {
     );
     let config: Config = serde_json::from_str(&initial)?;
     let application = Application::new(config)?;
-    let prepared = super::gpu::prepare()?;
-    let (session, fd) = super::portal::Session::open()?;
-    let outputs = nanoleaf_native::screens::outputs()?;
-    let selected = match compositor {
-        super::compositor::Compositor::KWin => nanoleaf_native::screens::selected(
-            &outputs,
-            session.position,
-            session.size,
-            &application.config.capture_monitor,
-        ),
-        // xdph reports physical pixel size but logical position; its
-        // mapping_id is the connector name, matched exactly instead.
-        super::compositor::Compositor::Hyprland => nanoleaf_native::screens::selected_by_name(
-            &outputs,
-            session.mapping_id.as_deref(),
-            session.position,
-            &application.config.capture_monitor,
-        ),
-    };
-    if let Err(error) = selected {
-        crate::permission::Permission::user()?.invalidate()?;
-        return Err(error);
-    }
-    let result = super::run_application(
-        &session,
-        fd,
-        if explicit_sync {
-            super::Mode::DmaExplicit
-        } else {
-            super::Mode::Dma
-        },
-        Some(&prepared),
-        Some(application),
-    )?;
+    let (device, queue, adapter) = super::gpu::prepare()?;
+    let modifiers: Vec<u64> = adapter["bgra_modifiers"]
+        .as_array()
+        .context("No modifiers")?
+        .iter()
+        .filter_map(serde_json::Value::as_u64)
+        .collect();
     ensure!(
-        result["errors"].as_array().is_some_and(Vec::is_empty),
-        "Stream capture stopped: {}",
-        result["errors"]
+        !modifiers.is_empty(),
+        "No importable one-plane BGRA DMA-BUF modifiers"
+    );
+    let fps = application.config.fps.max(1);
+    let monitor = application.config.capture_monitor.clone();
+    let route = Rc::new(Cell::new(""));
+    let mirror = Mirror {
+        app: application,
+        device: device.clone(),
+        queue,
+        sampler: None,
+        layout: None,
+        pace: Pace::new(fps),
+        route: route.clone(),
+        error: None,
+    };
+    let tokens = token_store()?;
+    let formats = vec![(stream::PixelFormat::Bgra, modifiers)];
+    let mirror = if explicit_sync {
+        // Operator experiment (KWin only): the worker's own stream with
+        // SyncTimeline buffers. The broker shares implicit-sync streams only.
+        route.set("pellicle own");
+        let token = tokens.file(&quirks.token_name);
+        let (session, remote) = portal::Session::open(&portal::Options {
+            token: Some(token.clone()),
+            cursor: quirks::CursorMode::Hidden,
+            handle_prefix: "nanoleaf".into(),
+        })?;
+        if let Err(error) = outputs::outputs()
+            .and_then(|o| outputs::match_stream(quirks.output_match, &o, &session, &monitor))
+        {
+            drop(session);
+            token.invalidate()?;
+            return Err(error);
+        }
+        let config = stream::Config {
+            name: "Nanoleaf".into(),
+            max_fps: fps,
+            dmabuf: formats,
+            shm: Vec::new(),
+            explicit_sync: Some(nanoleaf_linux_gpu::timeline::render_node(&device)?),
+            delivery: stream::Delivery::Newest,
+            ..Default::default()
+        };
+        let mut control = pellicle_broker::Control::default();
+        stream::run(remote, session.target(), config, mirror, |m, _| {
+            !session.closed() && m.keep_going(&mut control)
+        })?
+        .0
+    } else {
+        // One frame per pull, the newest: shared through pellicle-broker
+        // when it runs and has approved Nanoleaf, else Nanoleaf's own stream.
+        let request = pellicle_broker::Request {
+            app: "Nanoleaf".into(),
+            demand: pellicle_broker::Demand::LatestOnRequest,
+            cursor: pellicle_broker::Cursor::Hidden,
+            output: monitor,
+            max_fps: fps,
+            // The worker only runs when mirroring is started; a missing or
+            // forgotten grant shows the desktop's picker, as before.
+            allow_picker: true,
+            formats,
+        };
+        let own = pellicle_broker::Own {
+            tokens,
+            handle_prefix: "nanoleaf".into(),
+        };
+        pellicle_broker::open(
+            &request,
+            &own,
+            mirror,
+            |r| {
+                let (label, why) = match r {
+                    pellicle_broker::Route::Shared => ("pellicle shared", String::new()),
+                    pellicle_broker::Route::Own(why) => ("pellicle own", format!(": {why}")),
+                };
+                route.set(label);
+                eprintln!("Capture route: {label}{why}");
+            },
+            |m, control| m.keep_going(control),
+        )?
+    };
+    if let Some(error) = mirror.error {
+        return Err(error.context("Stream capture stopped"));
+    }
+    ensure!(
+        mirror.app.cancelled(),
+        "Stream capture stopped: Screen sharing ended"
     );
     Ok(())
 }
@@ -475,6 +728,25 @@ mod tests {
             }
         }
         assert!(accepted > 250);
+    }
+    #[test]
+    fn pulls_once_per_period_and_skips_early_frames() {
+        let mut pace = Pace::new(50);
+        let t0 = Instant::now();
+        // First frame: pull at once, take whatever comes.
+        assert!(pace.wants_pull(t0) && pace.due(t0));
+        pace.pulled = true;
+        assert!(!pace.wants_pull(t0), "one pull at a time");
+        pace.pulled = false;
+        pace.last_frame = Some(t0);
+        let ms = Duration::from_millis;
+        // Next pull half a period (10 ms) later, ahead of a 50/s compositor.
+        assert!(!pace.wants_pull(t0 + ms(9)));
+        assert!(pace.wants_pull(t0 + ms(10)));
+        // Frames sooner than 0.9 periods (18 ms) are left for the compositor.
+        assert!(!pace.due(t0 + ms(17)));
+        assert!(pace.due(t0 + ms(18)));
+        assert!(Pace::new(0).period == Duration::from_secs(1));
     }
     #[test]
     fn cache_timer_is_disarmed_without_a_valid_source_or_after_cancellation() {
@@ -598,6 +870,7 @@ mod tests {
             cached: None,
             last_output: None,
             temporal_clock: TemporalClock::default(),
+            route: "pellicle own",
         }
     }
     fn source(app: &Application, frame: Frame) -> CachedSource {
