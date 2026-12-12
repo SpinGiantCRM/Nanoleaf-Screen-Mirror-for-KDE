@@ -35,7 +35,7 @@ jobs:
           path: dist
       # Keep this job in release.yml, the historical trusted-publisher identity.
       # No legacy Python GUI, wheel builder or sdist executes in the publisher.
-      - uses: pypa/gh-action-pypi-publish@v1.14.2
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           packages-dir: dist/
           skip-existing: false
