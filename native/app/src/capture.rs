@@ -22,6 +22,8 @@ pub struct CaptureTimes {
 pub struct KwinCapture {
     proxy: Proxy<'static>,
     monitor: String,
+    raw: Vec<u8>,
+    rgb: Vec<u8>,
 }
 impl KwinCapture {
     pub fn new(monitor: String) -> Result<Self> {
@@ -34,12 +36,25 @@ impl KwinCapture {
             "/org/kde/KWin/ScreenShot2",
             "org.kde.KWin.ScreenShot2",
         )?;
-        Ok(Self { proxy, monitor })
+        Ok(Self {
+            proxy,
+            monitor,
+            raw: Vec::new(),
+            rgb: Vec::new(),
+        })
     }
-    pub fn capture(&self) -> Result<Frame> {
+    pub fn capture(&mut self) -> Result<Frame> {
         Ok(self.capture_timed()?.0)
     }
-    pub fn capture_timed(&self) -> Result<(Frame, CaptureTimes)> {
+    /// Keep the raw and decoded buffers between captures. A full-size frame is
+    /// tens of MiB, so a fresh allocation per frame costs page faults and an
+    /// mmap/munmap pair for no benefit: every byte is overwritten anyway.
+    pub fn recycle(&mut self, pixels: Vec<u8>) {
+        if pixels.capacity() > self.rgb.capacity() {
+            self.rgb = pixels;
+        }
+    }
+    pub fn capture_timed(&mut self) -> Result<(Frame, CaptureTimes)> {
         let started = Instant::now();
         let (read, write) = rustix::pipe::pipe()?;
         let fd = Fd::from(&write);
@@ -77,10 +92,26 @@ impl KwinCapture {
             .context("Capture size overflow")?;
         ensure!(size <= 128 * 1024 * 1024, "Capture exceeds 128 MiB");
         let pipe_start = Instant::now();
-        let data = read_frame(&read, size, Duration::from_secs(2))?;
+        read_frame_into(&read, &mut self.raw, size, Duration::from_secs(2))?;
         let pipe_ms = pipe_start.elapsed().as_secs_f64() * 1000.0;
         let decode_start = Instant::now();
-        let frame = decode(&data, width, height, stride, format)?;
+        let mut pixels = std::mem::take(&mut self.rgb);
+        if let Err(error) = decode_into(
+            &mut pixels,
+            &self.raw[..size],
+            width,
+            height,
+            stride,
+            format,
+        ) {
+            self.recycle(pixels);
+            return Err(error);
+        }
+        let frame = Frame {
+            width,
+            height,
+            pixels,
+        };
         let decode_ms = decode_start.elapsed().as_secs_f64() * 1000.0;
         Ok((
             frame,
@@ -94,8 +125,18 @@ impl KwinCapture {
     }
 }
 
+#[cfg(test)]
 fn read_frame(fd: &OwnedFd, size: usize, timeout: Duration) -> Result<Vec<u8>> {
-    let mut data = vec![0; size];
+    let mut data = Vec::new();
+    read_frame_into(fd, &mut data, size, timeout)?;
+    Ok(data)
+}
+
+/// Fill `data[..size]` from the capture pipe, reusing its allocation.
+fn read_frame_into(fd: &OwnedFd, data: &mut Vec<u8>, size: usize, timeout: Duration) -> Result<()> {
+    if data.len() < size {
+        data.resize(size, 0);
+    }
     let mut offset = 0;
     let started = Instant::now();
     while offset < size {
@@ -108,11 +149,11 @@ fn read_frame(fd: &OwnedFd, size: usize, timeout: Duration) -> Result<Vec<u8>> {
         };
         let mut polls = [PollFd::new(fd, PollFlags::IN)];
         ensure!(poll(&mut polls, Some(&timeout))? > 0, "Capture timed out");
-        let n = rustix::io::read(fd, &mut data[offset..])?;
+        let n = rustix::io::read(fd, &mut data[offset..size])?;
         ensure!(n > 0, "Truncated capture pipe");
         offset += n;
     }
-    Ok(data)
+    Ok(())
 }
 
 pub fn decode(
@@ -122,6 +163,24 @@ pub fn decode(
     stride: usize,
     format: usize,
 ) -> Result<Frame> {
+    let mut pixels = Vec::new();
+    decode_into(&mut pixels, data, width, height, stride, format)?;
+    Ok(Frame {
+        width,
+        height,
+        pixels,
+    })
+}
+
+/// Decode into a buffer that can be handed back for the next capture.
+fn decode_into(
+    pixels: &mut Vec<u8>,
+    data: &[u8],
+    width: usize,
+    height: usize,
+    stride: usize,
+    format: usize,
+) -> Result<()> {
     let bytes_per_pixel = match format {
         4..=6 | 16..=18 => 4,
         13 | 29 => 3,
@@ -145,8 +204,8 @@ pub fn decode(
     let argb = matches!(format, 4..=6);
     let rgba = matches!(format, 16..=18);
     let premultiplied = matches!(format, 6 | 18);
+    pixels.resize(output_size, 0);
     if argb || rgba {
-        let mut pixels = vec![0; output_size];
         for row in 0..height {
             let source = &data[row * stride..row * stride + width * 4];
             let destination = &mut pixels[row * width * 3..(row + 1) * width * 3];
@@ -158,29 +217,24 @@ pub fn decode(
                 packed_rgb_row::<1, 2, 3, 0>(source, destination, premultiplied);
             }
         }
-        return Ok(Frame {
-            width,
-            height,
-            pixels,
-        });
+        return Ok(());
     }
-    let mut pixels = Vec::with_capacity(output_size);
     for row in 0..height {
         let source = &data[row * stride..row * stride + width * bytes_per_pixel];
-        for pixel in source.chunks_exact(bytes_per_pixel) {
+        let destination = &mut pixels[row * width * 3..(row + 1) * width * 3];
+        for (pixel, output) in source
+            .chunks_exact(bytes_per_pixel)
+            .zip(destination.chunks_exact_mut(3))
+        {
             let rgb = if format == 29 {
                 [pixel[2], pixel[1], pixel[0]]
             } else {
                 [pixel[0], pixel[1], pixel[2]]
             };
-            pixels.extend_from_slice(&rgb);
+            output.copy_from_slice(&rgb);
         }
     }
-    Ok(Frame {
-        width,
-        height,
-        pixels,
-    })
+    Ok(())
 }
 
 // Four pixels at a time make the opaque path a packed channel shuffle. Every
@@ -266,6 +320,27 @@ mod pipe_tests {
         let elapsed = start.elapsed();
         writer.join().unwrap();
         (received, elapsed, actual_capacity)
+    }
+
+    #[test]
+    fn reused_decode_buffer_keeps_every_pixel_and_the_same_allocation() {
+        let (width, height, stride) = (7, 3, 36);
+        let data: Vec<u8> = (0..stride * height).map(|i| (i * 31 + 7) as u8).collect();
+        for format in [4, 16, 17, 29] {
+            let reference = decode(&data, width, height, stride, format).unwrap();
+            let mut pixels = Vec::new();
+            decode_into(&mut pixels, &data, width, height, stride, format).unwrap();
+            assert_eq!(pixels, reference.pixels, "format {format}");
+            let allocation = pixels.as_ptr();
+            // A second capture reuses the same buffer and writes the same bytes.
+            decode_into(&mut pixels, &data, width, height, stride, format).unwrap();
+            assert_eq!(pixels, reference.pixels, "format {format}");
+            assert_eq!(pixels.as_ptr(), allocation, "format {format}");
+        }
+        // A smaller frame after a larger one keeps the decoded prefix exact.
+        let mut pixels = vec![9; 4096];
+        decode_into(&mut pixels, &data, 2, 1, 8, 16).unwrap();
+        assert_eq!(pixels, decode(&data, 2, 1, 8, 16).unwrap().pixels);
     }
 
     #[test]

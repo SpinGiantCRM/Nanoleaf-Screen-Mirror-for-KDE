@@ -185,7 +185,7 @@ pub fn capture(path: &Path, seconds: f64) -> Result<()> {
         "Probe duration must be .1 to 30 seconds"
     );
     let store = Store::load(path)?;
-    let capture = KwinCapture::new(store.config.capture_monitor.clone())?;
+    let mut capture = KwinCapture::new(store.config.capture_monitor.clone())?;
     let mut pipeline = Pipeline::default();
     let start = Instant::now();
     let mut samples = Vec::new();
@@ -193,10 +193,11 @@ pub fn capture(path: &Path, seconds: f64) -> Result<()> {
     let mut first_ms = 0.0;
     while start.elapsed() < Duration::from_secs_f64(seconds) {
         let frame_start = Instant::now();
-        let (frame, capture_times) = capture.capture_timed()?;
+        let (mut frame, capture_times) = capture.capture_timed()?;
         let capture_ms = frame_start.elapsed().as_secs_f64() * 1000.0;
         size = (frame.width, frame.height);
         let out = pipeline.process(&frame, &store.config)?;
+        capture.recycle(std::mem::take(&mut frame.pixels));
         if samples.is_empty() {
             first_ms = start.elapsed().as_secs_f64() * 1000.0;
         }

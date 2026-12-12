@@ -145,7 +145,7 @@ impl Producer {
         let sent = Arc::new(Mutex::new(Vec::new()));
         let (slot, cancel, actual_sent) = (latest.clone(), stop.clone(), sent.clone());
         let thread = std::thread::spawn(move || {
-            let capture = match KwinCapture::new(config.capture_monitor.clone()) {
+            let mut capture = match KwinCapture::new(config.capture_monitor.clone()) {
                 Ok(c) => c,
                 Err(e) => {
                     slot.put(Err(e.to_string()), &tx);
@@ -159,7 +159,7 @@ impl Producer {
             while !cancel.load(Ordering::Acquire) {
                 let start = Instant::now();
                 let output = (|| -> anyhow::Result<Prepared> {
-                    let frame = capture.capture()?;
+                    let mut frame = capture.capture()?;
                     let current_time = Instant::now();
                     if let Some(previous) = source_time {
                         pipeline.set_temporal_elapsed(current_time - previous);
@@ -173,6 +173,9 @@ impl Producer {
                         pipeline.override_sent(&sent);
                     }
                     let out = pipeline.process(&frame, &config)?;
+                    // Hand the decoded bytes back so the next capture does not
+                    // allocate a frame-sized buffer again.
+                    capture.recycle(std::mem::take(&mut frame.pixels));
                     Ok(Prepared {
                         unquantized_rgb: Some(out.unquantized_rgb),
                         colors: out.colors,
